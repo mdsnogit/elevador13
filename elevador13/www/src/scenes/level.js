@@ -1,5 +1,5 @@
 import { C, F, W, H, HOTEL_PALETTES } from "../theme.js";
-import { rr, txt, button, panel, coin, star, iconBtn, wrap, ui, clamp, lerp, easeOut, easeInOut, easeBack, line, dot, fade } from "../ui.js";
+import { rr, txt, button, panel, coin, star, iconBtn, wrap, ui, clamp, lerp, easeOut, easeInOut, easeBack, line, dot, fade, offscreen } from "../ui.js";
 import { mascot, plant, iconForSlot, confetti, lamp } from "../art.js";
 import { save } from "../save.js";
 import { go, sfx, core } from "../core.js";
@@ -7,6 +7,7 @@ import { HOTELS, SLOTS, PARTS, LEVELS, evalConfig, configCost } from "../data.js
 import { pageBg, topBar, currency } from "./common.js";
 
 const DEFAULT = { motor: 0, cable: 0, cabin: 0, counter: 0, brake: 0, door: 0 };
+const cabinCache = new Map();
 
 export const levelScene = {
   enter(p) {
@@ -110,6 +111,24 @@ export const levelScene = {
   },
 
   drawBuilding(ctx, x, y, w, h) {
+    // a estrutura do prédio não muda por frame: renderiza uma vez e reusa
+    const key = `${this.level.key}@${this.hotel.pal}@${core.dpr}`;
+    if (!this.bLayer || this.bKey !== key) {
+      const c = offscreen(Math.ceil(w * core.dpr), Math.ceil(h * core.dpr));
+      if (c) {
+        const g = c.getContext("2d");
+        g.setTransform(core.dpr, 0, 0, core.dpr, 0, 0);
+        this.drawBuildingStatic(g, 0, 0, w, h);
+        this.bLayer = c;
+      } else this.bLayer = null;
+      this.bKey = key;
+    }
+    if (this.bLayer) ctx.drawImage(this.bLayer, x, y, w, h);
+    else this.drawBuildingStatic(ctx, x, y, w, h);
+    this.drawBuildingLive(ctx, x, y, w, h);
+  },
+
+  drawBuildingStatic(ctx, x, y, w, h) {
     const L = this.level;
     const n = L.floors;
     const p = this.pal;
@@ -119,7 +138,6 @@ export const levelScene = {
     const topY = y + 96, botY = y + h - 92;
     const fh = (botY - topY) / n;
     const shaftX = x + w * 0.60, shaftW = 152;
-    const CAB_H = 64;
 
     // fundo de cada andar
     for (let i = 0; i < n; i++) {
@@ -178,18 +196,49 @@ export const levelScene = {
     ctx.fillStyle = "#8C99A6"; ctx.fill();
     ctx.beginPath(); ctx.arc(mX, mY, 12, 0, 7); ctx.fillStyle = "#5A6672"; ctx.fill();
     // motor
-    const failingMotor = this.ev.fail && this.ev.fail.slot === "motor" && this.phase === "result";
     rr(ctx, mX - 92, mY - 18, 46, 38, 8);
-    ctx.fillStyle = failingMotor ? C.red : "#6B7A88"; ctx.fill();
+    ctx.fillStyle = "#6B7A88"; ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.18)";
     for (let i = 0; i < 3; i++) ctx.fillRect(mX - 86 + i * 10, mY - 12, 4, 26);
     // freio
-    const failingBrake = this.ev.fail && this.ev.fail.slot === "brake" && this.phase === "result";
     rr(ctx, mX + 46, mY - 14, 26, 30, 6);
-    ctx.fillStyle = failingBrake ? C.red : "#B08A5E"; ctx.fill();
+    ctx.fillStyle = "#B08A5E"; ctx.fill();
     txt(ctx, "MOTOR", x + 26, y + 58, 11, "rgba(255,240,210,.45)", { weight: 700 });
+
+    // passageiros no térreo
+    const shown = Math.min(L.people, 12);
+    for (let i = 0; i < shown; i++) {
+      const pxc = x + 34 + (i % 6) * 26, pyc = lobY + 46 + Math.floor(i / 6) * 26;
+      const cols = [C.coral, C.blueD, C.mintD, C.goldD, "#9C8AA6"];
+      dot(ctx, pxc, pyc - 12, 7, "#F3D3B3");
+      rr(ctx, pxc - 7, pyc - 5, 14, 16, 5); ctx.fillStyle = cols[i % cols.length]; ctx.fill();
+    }
+    if (L.people > 12) txt(ctx, `+${L.people - 12}`, x + 210, lobY + 62, 12, "rgba(255,255,255,.7)", { weight: 800 });
+
+    // aviso do pet
+    if (this.mods.torque > 0 && this.phase === "build") {
+      txt(ctx, "Parafuso fareja: confira o motor.", x + 24, y + h - 16, 12, "rgba(255,245,225,.7)", { weight: 700 });
+    }
+    ctx.restore();
+
+    // legenda do patrocínio
+    panel(ctx, x + w - 250, y + h - 48, 232, 34, { r: 17, fill: "rgba(255,253,248,.92)", shadow: false });
+    txt(ctx, `★ ${this.hotel.sponsor.brand}`, x + w - 234, y + h - 25, 12, C.coralD, { weight: 800 });
+  },
+
+  drawBuildingLive(ctx, x, y, w, h) {
+    const topY = y + 96, botY = y + h - 92;
+    const shaftX = x + w * 0.60, shaftW = 152;
+    const CAB_H = 64;
+    const mY = topY - 58, mX = shaftX + 58;
+
     // luz de alerta
     dot(ctx, x + w - 34, y + 34, 6, this.ev.fail && this.phase !== "build" ? C.coral : C.mint);
+    // destaque da peça que falhou
+    if (this.ev.fail && this.phase === "result") {
+      if (this.ev.fail.slot === "motor") { rr(ctx, mX - 92, mY - 18, 46, 38, 8); ctx.fillStyle = C.red; ctx.fill(); }
+      if (this.ev.fail.slot === "brake") { rr(ctx, mX + 46, mY - 14, 26, 30, 6); ctx.fillStyle = C.red; ctx.fill(); }
+    }
 
     // contrapeso (lado direito do poço, sobe quando a cabine desce)
     const cwX = shaftX + shaftW - 30;
@@ -216,26 +265,6 @@ export const levelScene = {
 
     // cabine
     this.drawCabin(ctx, shaftX + 8, cabinTop, 100, CAB_H);
-
-    // passageiros no térreo
-    const shown = Math.min(L.people, 12);
-    for (let i = 0; i < shown; i++) {
-      const pxc = x + 34 + (i % 6) * 26, pyc = lobY + 46 + Math.floor(i / 6) * 26;
-      const cols = [C.coral, C.blueD, C.mintD, C.goldD, "#9C8AA6"];
-      dot(ctx, pxc, pyc - 12, 7, "#F3D3B3");
-      rr(ctx, pxc - 7, pyc - 5, 14, 16, 5); ctx.fillStyle = cols[i % cols.length]; ctx.fill();
-    }
-    if (L.people > 12) txt(ctx, `+${L.people - 12}`, x + 210, lobY + 62, 12, "rgba(255,255,255,.7)", { weight: 800 });
-
-    // aviso do pet
-    if (this.mods.torque > 0 && this.phase === "build") {
-      txt(ctx, "Parafuso fareja: confira o motor.", x + 24, y + h - 16, 12, "rgba(255,245,225,.7)", { weight: 700 });
-    }
-    ctx.restore();
-
-    // legenda do patrocínio
-    panel(ctx, x + w - 250, y + h - 48, 232, 34, { r: 17, fill: "rgba(255,253,248,.92)", shadow: false });
-    txt(ctx, `★ ${this.hotel.sponsor.brand}`, x + w - 234, y + h - 25, 12, C.coralD, { weight: 800 });
   },
 
   cabinTopY(topY, botY) {
@@ -246,6 +275,25 @@ export const levelScene = {
 
   drawCabin(ctx, x, y, w = 100, h = 64) {
     const skin = save.data.cabinSkin || "default";
+    const n = Math.min(4, this.level.people);
+    const key = skin + "_" + n;
+    let img = cabinCache.get(key);
+    if (img === undefined) {
+      const c = offscreen(112 * 2, 84 * 2);
+      img = null;
+      if (c) {
+        const g = c.getContext("2d");
+        g.setTransform(2, 0, 0, 2, 0, 0);
+        this.paintCabin(g, 4, 4, w, h, skin, n);
+        img = c;
+      }
+      cabinCache.set(key, img);
+    }
+    if (img) { ctx.drawImage(img, x - 4, y - 4, 112, 84); return; }
+    this.paintCabin(ctx, x, y, w, h, skin, n);
+  },
+
+  paintCabin(ctx, x, y, w, h, skin, n) {
     const col = skin === "mint" ? "#7FA876" : skin === "coral" ? "#C45843" : "#C08A5E";
     ctx.save();
     // sombra
@@ -259,7 +307,6 @@ export const levelScene = {
     rr(ctx, x + 12, y + 10, w - 24, 30, 6);
     ctx.fillStyle = "rgba(255,240,200,.85)"; ctx.fill();
     // ocupantes
-    const n = Math.min(4, this.level.people);
     for (let i = 0; i < n; i++) {
       dot(ctx, x + 28 + i * 15, y + 29, 5, "#F3D3B3");
       rr(ctx, x + 22 + i * 15, y + 34, 12, 11, 4); ctx.fillStyle = [C.coral, C.blueD, C.mintD, C.goldD][i % 4]; ctx.fill();

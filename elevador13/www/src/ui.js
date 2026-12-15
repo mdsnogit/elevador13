@@ -24,6 +24,17 @@ export const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
 export const easeInOut = (t) => { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 export const easeBack = (t) => { t = clamp(t, 0, 1); const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
+// canvas auxiliar; devolve null quando não existe DOM (testes headless)
+export function offscreen(w, h) {
+  try {
+    if (typeof document === "undefined" || !document.createElement) return null;
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(w));
+    c.height = Math.max(1, Math.ceil(h));
+    return c;
+  } catch (e) { return null; }
+}
+
 export function rr(ctx, x, y, w, h, r) {
   r = Array.isArray(r) ? r[0] : Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -35,18 +46,41 @@ export function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+const shadowCache = new Map();
+const SHADOW_PAD = 28;
+
+// sombra desenhada uma vez por tamanho e reaproveitada como imagem
+function panelShadow(ctx, x, y, w, h, r) {
+  const key = `${Math.round(w)}_${Math.round(h)}_${Math.round(r)}`;
+  let img = shadowCache.get(key);
+  if (img === undefined) {
+    img = offscreen(w + SHADOW_PAD * 2, h + SHADOW_PAD * 2 + 8);
+    if (img) {
+      const g = img.getContext("2d");
+      g.shadowColor = "rgba(74,52,40,.22)";
+      g.shadowBlur = 14;
+      g.shadowOffsetY = 6;
+      rr(g, SHADOW_PAD, SHADOW_PAD, w, h, r);
+      g.fillStyle = "#4A3428";
+      g.fill();
+    }
+    if (shadowCache.size > 120) shadowCache.clear();
+    shadowCache.set(key, img);
+  }
+  if (img) ctx.drawImage(img, x - SHADOW_PAD, y - SHADOW_PAD);
+  else {
+    rr(ctx, x + 2, y + 5, w, h, r);
+    ctx.fillStyle = "rgba(74,52,40,.16)";
+    ctx.fill();
+  }
+}
+
 export function panel(ctx, x, y, w, h, o = {}) {
   const r = o.r ?? 20;
-  ctx.save();
-  if (o.shadow !== false) {
-    ctx.shadowColor = o.shadowColor || "rgba(74,52,40,.22)";
-    ctx.shadowBlur = o.shadowBlur ?? 16;
-    ctx.shadowOffsetY = o.shadowY ?? 6;
-  }
+  if (o.shadow !== false) panelShadow(ctx, x, y, w, h, r);
   rr(ctx, x, y, w, h, r);
   ctx.fillStyle = o.fill || C.cream2;
   ctx.fill();
-  ctx.restore();
   if (o.stroke !== false) {
     rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
     ctx.strokeStyle = o.stroke || "rgba(91,58,37,.14)";
@@ -61,42 +95,65 @@ export function txt(ctx, s, x, y, size, color = C.ink, o = {}) {
   ctx.fillStyle = color;
   ctx.textAlign = o.align || "left";
   ctx.textBaseline = o.baseline || "alphabetic";
-  if (o.shadow) { ctx.shadowColor = o.shadow; ctx.shadowBlur = o.shadowBlur || 6; ctx.shadowOffsetY = o.shadowY || 2; }
+  if (o.shadow) {
+    // sombra chapada: sem blur, muito mais barato no WebView
+    const sy = o.shadowY || 2;
+    ctx.fillStyle = o.shadow;
+    if (o.maxWidth) ctx.fillText(s, x, y + sy, o.maxWidth);
+    else ctx.fillText(s, x, y + sy);
+    ctx.fillStyle = color;
+  }
   if (o.alpha != null) ctx.globalAlpha = o.alpha;
   if (o.maxWidth) ctx.fillText(s, x, y, o.maxWidth);
   else ctx.fillText(s, x, y);
   ctx.restore();
 }
 
+const measureCache = new Map();
 export function measure(ctx, s, size, o = {}) {
+  const key = `${o.weight || 700}|${size}|${o.font || F.b}|${s}`;
+  let w = measureCache.get(key);
+  if (w != null) return w;
   ctx.save();
   ctx.font = `${o.weight || 700} ${size}px ${o.font || F.b}`;
-  const w = ctx.measureText(s).width;
+  w = ctx.measureText(s).width;
   ctx.restore();
+  if (measureCache.size > 900) measureCache.clear();
+  measureCache.set(key, w);
   return w;
 }
 
 export function wrap(ctx, s, x, y, maxW, size, lh, color = C.ink, o = {}) {
-  ctx.save();
-  ctx.font = `${o.weight || 600} ${size}px ${o.font || F.b}`;
   const words = String(s).split(" ");
   let line = "", yy = y;
   for (const w of words) {
     const test = line ? line + " " + w : w;
-    if (ctx.measureText(test).width > maxW && line) {
+    if (measure(ctx, test, size, o) > maxW && line) {
       txt(ctx, line, x, yy, size, color, o);
       line = w; yy += lh;
     } else line = test;
   }
   if (line) txt(ctx, line, x, yy, size, color, o);
-  ctx.restore();
   return yy;
+}
+
+const gradCache = new Map();
+function buttonGradient(ctx, y, h, base, disabled) {
+  const key = `${base}|${Math.round(y)}|${Math.round(h)}|${disabled ? 1 : 0}`;
+  let g = gradCache.get(key);
+  if (!g) {
+    g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, disabled ? "#D6CABA" : lighten(base, 0.12));
+    g.addColorStop(1, base);
+    if (gradCache.size > 240) gradCache.clear();
+    gradCache.set(key, g);
+  }
+  return g;
 }
 
 export function button(ctx, label, x, y, w, h, o = {}) {
   const hot = ui.over(x, y, w, h);
   const press = hot && ui.pointer.down ? 1 : 0;
-  const off = o.disabled ? 2 : 0;
   const dy = press * 2;
   if (!o.flat) {
     rr(ctx, x, y + 5 + dy, w, h, o.r ?? 16);
@@ -104,11 +161,8 @@ export function button(ctx, label, x, y, w, h, o = {}) {
     ctx.fill();
   }
   rr(ctx, x, y + dy, w, h, o.r ?? 16);
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
   const base = o.disabled ? "#C9BCAC" : (o.fill || C.gold);
-  g.addColorStop(0, o.disabled ? "#D6CABA" : lighten(base, 0.12));
-  g.addColorStop(1, base);
-  ctx.fillStyle = g;
+  ctx.fillStyle = buttonGradient(ctx, y, h, base, !!o.disabled);
   ctx.fill();
   if (!o.flat) {
     rr(ctx, x + 2, y + 2 + dy, w - 4, h * 0.45, (o.r ?? 16) - 2);
@@ -119,7 +173,6 @@ export function button(ctx, label, x, y, w, h, o = {}) {
   const fs = o.size || Math.min(24, h * 0.44);
   txt(ctx, label, x + w / 2, y + h / 2 + dy + fs * 0.34, fs, o.ink || C.white, {
     align: "center", weight: o.weight || 700, font: o.font || F.d,
-    shadow: o.disabled ? null : "rgba(74,52,40,.35)", shadowBlur: 3, shadowY: 2,
   });
   if (!o.disabled) ui.zone(x, y, w, h, o.onClick, { silent: true });
   return { x, y, w, h };

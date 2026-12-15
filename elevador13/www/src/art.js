@@ -1,5 +1,5 @@
 import { C, F, HOTEL_PALETTES } from "./theme.js";
-import { rr, txt, dot, line, clamp, lerp } from "./ui.js";
+import { rr, txt, dot, line, clamp, lerp, offscreen } from "./ui.js";
 
 export function skyGradient(ctx, x, y, w, h, c1 = "#F9D9A8", c2 = "#F3B98A") {
   const g = ctx.createLinearGradient(0, y, 0, y + h);
@@ -136,8 +136,26 @@ export function elevatorDoors(ctx, x, y, w, h, palIdx, o = {}) {
   dot(ctx, x + w + 26, y + h * 0.5 + 22, 7, "rgba(74,52,40,.25)");
 }
 
+// sprites estáticos em cache (mascote, pets)
+const artCache = new Map();
+function baked(key, wCss, hCss, scale, draw) {
+  const k = key + "@" + scale;
+  if (artCache.has(k)) return artCache.get(k);
+  const c = offscreen(wCss * scale, hCss * scale);
+  let img = null;
+  if (c) {
+    const g = c.getContext("2d");
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    draw(g);
+    img = c;
+  }
+  if (artCache.size > 40) artCache.delete(artCache.keys().next().value);
+  artCache.set(k, img);
+  return img;
+}
+
 // personagem principal: Zé do Motor
-export function mascot(ctx, x, y, s, mood = "idle", t = 0) {
+function drawMascot(ctx, x, y, s, mood = "idle", t = 0) {
   // x,y = pés. s = altura total aprox (px)
   const u = s / 200;
   ctx.save();
@@ -223,7 +241,7 @@ export function mascot(ctx, x, y, s, mood = "idle", t = 0) {
   ctx.restore();
 }
 
-export function petDraw(ctx, id, x, y, s, t = 0) {
+function drawPet(ctx, id, x, y, s, t = 0) {
   const b = Math.sin(t * 3) * s * 0.03;
   ctx.save(); ctx.translate(x, y + b);
   if (id === "parafuso") {
@@ -301,6 +319,28 @@ export function petDraw(ctx, id, x, y, s, t = 0) {
   ctx.restore();
 }
 
+export function mascot(ctx, x, y, s, mood = "idle", t = 0) {
+  const k = s / 220;
+  const bob = mood === "idle" ? Math.sin(t * 2) * 2 * (s / 200) : 0;
+  const img = baked("mascot_" + mood, 340, 260, 1.75, (g) => drawMascot(g, 170, 250, 220, mood, 0));
+  if (img) {
+    ctx.drawImage(img, x - 170 * k, y - 250 * k + bob, 340 * k, 260 * k);
+    return;
+  }
+  drawMascot(ctx, x, y, s, mood, t);
+}
+
+export function petDraw(ctx, id, x, y, s, t = 0) {
+  const k = s / 100;
+  const bob = Math.sin(t * 3) * s * 0.03;
+  const img = baked("pet_" + id, 180, 190, 1.5, (g) => drawPet(g, id, 90, 135, 100, 0));
+  if (img) {
+    ctx.drawImage(img, x - 90 * k, y - 135 * k + bob, 180 * k, 190 * k);
+    return;
+  }
+  drawPet(ctx, id, x, y, s, t);
+}
+
 export function logo(ctx, x, y, scale = 1, t = 0) {
   ctx.save();
   ctx.translate(x, y); ctx.scale(scale, scale);
@@ -323,7 +363,7 @@ export function logo(ctx, x, y, scale = 1, t = 0) {
   ctx.restore();
 }
 
-export function hotelPoster(ctx, x, y, w, h, hotel, t = 0) {
+function drawHotelPoster(ctx, x, y, w, h, hotel, t = 0, noClouds = false) {
   const p = HOTEL_PALETTES[hotel.pal % HOTEL_PALETTES.length];
   ctx.save();
   ctx.beginPath(); rr(ctx, x, y, w, h, 18); ctx.clip();
@@ -360,7 +400,30 @@ export function hotelPoster(ctx, x, y, w, h, hotel, t = 0) {
   rr(ctx, bx + bw / 2 - w * 0.16, by + bh * 0.06, w * 0.32, 22, 6);
   ctx.fillStyle = "rgba(59,36,23,.85)"; ctx.fill();
   txt(ctx, hotel.name.replace("Hotel ", "").toUpperCase(), bx + bw / 2, by + bh * 0.06 + 16, 13, "#F2C063", { align: "center", weight: 800 });
-  // nuvens
+  if (!noClouds) {
+    // nuvens
+    ctx.globalAlpha = 0.5 + Math.sin(t * 0.5) * 0.1;
+    for (let i = 0; i < 3; i++) {
+      const cx = x + ((i * 137 + t * 8) % (w + 80)) - 40;
+      ctx.beginPath();
+      ctx.arc(cx, y + h * 0.16, 14, 0, 7); ctx.arc(cx + 16, y + h * 0.16 - 6, 18, 0, 7); ctx.arc(cx + 34, y + h * 0.16, 12, 0, 7);
+      ctx.fillStyle = "rgba(255,253,248,.55)"; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  rr(ctx, x, y, w, h, 18);
+  ctx.strokeStyle = "rgba(91,58,37,.18)"; ctx.lineWidth = 3; ctx.stroke();
+}
+
+// pôster do hotel: cenário é estático, só as nuvens se movem
+export function hotelPoster(ctx, x, y, w, h, hotel, t = 0) {
+  const img = baked("poster_" + hotel.name + "_" + w + "x" + h, w, h, 1.5, (g) => drawHotelPoster(g, 0, 0, w, h, hotel, 0, true));
+  if (!img) { drawHotelPoster(ctx, x, y, w, h, hotel, t); return; }
+  ctx.drawImage(img, x, y, w, h);
+  ctx.save();
+  rr(ctx, x, y, w, h, 18);
+  ctx.clip();
   ctx.globalAlpha = 0.5 + Math.sin(t * 0.5) * 0.1;
   for (let i = 0; i < 3; i++) {
     const cx = x + ((i * 137 + t * 8) % (w + 80)) - 40;
@@ -370,8 +433,13 @@ export function hotelPoster(ctx, x, y, w, h, hotel, t = 0) {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
-  rr(ctx, x, y, w, h, 18);
-  ctx.strokeStyle = "rgba(91,58,37,.18)"; ctx.lineWidth = 3; ctx.stroke();
+}
+
+export function iconForSlot(ctx, slot, x, y, s, color = C.woodD) {
+  const img = baked("icon_" + slot + "_" + color, 64, 64, 1.5, (g) => drawIconForSlot(g, slot, 32, 32, 48, color));
+  const k = s / 48;
+  if (img) { ctx.drawImage(img, x - 32 * k, y - 32 * k, 64 * k, 64 * k); return; }
+  drawIconForSlot(ctx, slot, x, y, s, color);
 }
 
 export function confetti(ctx, t, amount = 90, seed = 1) {
@@ -391,7 +459,7 @@ export function confetti(ctx, t, amount = 90, seed = 1) {
   }
 }
 
-export function iconForSlot(ctx, slot, x, y, s, color = C.woodD) {
+function drawIconForSlot(ctx, slot, x, y, s, color = C.woodD) {
   ctx.save(); ctx.translate(x, y);
   ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = s * 0.09; ctx.lineCap = "round"; ctx.lineJoin = "round";
   if (slot === "motor") {

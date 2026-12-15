@@ -4,7 +4,7 @@ import { mascot, petDraw } from "../art.js";
 import { save } from "../save.js";
 import { net } from "../net.js";
 import { PETS } from "../data.js";
-import { go, sfx, core, setTyper, focusTyper, blurTyper } from "../core.js";
+import { go, sfx, core, setTyper, blurTyper } from "../core.js";
 import { pageBg, topBar, modal } from "./common.js";
 
 const ADMIN_COMMAND = "/elevador13 --override";
@@ -31,9 +31,12 @@ export const chatScene = {
   },
   leave() { blurTyper(); if (this.unsub) this.unsub(); },
   setupTyper() {
+    // input nativo invisível em cima do campo: o toque cai direto nele,
+    // então o teclado abre e continua aberto.
     setTyper({
       value: this.input,
       placeholder: "Diga algo à oficina…",
+      rect: { x: 68, y: 604, w: 640, h: 66 },
       onInput: (v) => { this.input = v; },
       onEnter: () => this.send(),
     });
@@ -148,8 +151,6 @@ export const chatScene = {
     if (this.input) txt(ctx, this.input, 90, fy + 41, 16, C.ink, { weight: 700, maxWidth: 590 });
     else txt(ctx, ph, 90, fy + 41, 16, C.ink3, { weight: 600 });
     if (Math.sin(t * 4) > 0) { ctx.fillStyle = C.woodD; ctx.fillRect(90 + Math.min(560, measure(ctx, this.input, 16, { weight: 700 })) + 2, fy + 22, 2, 24); }
-    const frec = { x: 68, y: fy, w: 640, h: 66 };
-    ui.zone(frec.x, frec.y, frec.w, frec.h, () => focusTyper());
     button(ctx, "ENVIAR", 720, fy, 136, 66, { fill: C.gold, size: 17, onClick: () => this.send() });
 
     // lateral direita

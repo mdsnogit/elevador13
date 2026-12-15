@@ -1,14 +1,33 @@
 import { C, F, W, H } from "../theme.js";
-import { rr, txt, button, panel, coin, star, iconBtn, wrap, ui, clamp } from "../ui.js";
+import { rr, txt, button, panel, coin, star, iconBtn, wrap, ui, clamp, offscreen } from "../ui.js";
 import { hotelRoom, mascot, petDraw, logo } from "../art.js";
 import { save } from "../save.js";
 import { net } from "../net.js";
-import { go, sfx } from "../core.js";
+import { go, sfx, core } from "../core.js";
 
-export function pageBg(ctx, pal = 0, t = 0) {
+// o quarto de fundo é estático: desenha uma vez e reusa a imagem.
+const bgCache = new Map();
+export function pageBg(ctx, pal = 0) {
+  const dpr = core.dpr || 1;
+  const key = `${pal}@${dpr}`;
+  let img = bgCache.get(key);
+  if (!img) {
+    const c = offscreen(W * dpr, H * dpr);
+    if (c) {
+      const g = c.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.fillStyle = C.night;
+      g.fillRect(0, 0, W, H);
+      hotelRoom(g, -30, -20, W + 60, H + 40, pal, 0, { r: 0, noWindow: false, noRug: false });
+      img = c;
+      if (bgCache.size > 12) bgCache.delete(bgCache.keys().next().value);
+      bgCache.set(key, c);
+    }
+  }
+  if (img) { ctx.drawImage(img, 0, 0, W, H); return; }
   ctx.fillStyle = C.night;
   ctx.fillRect(0, 0, W, H);
-  hotelRoom(ctx, -30, -20, W + 60, H + 40, pal, t, { r: 0, noWindow: false, noRug: false });
+  hotelRoom(ctx, -30, -20, W + 60, H + 40, pal, 0, { r: 0, noWindow: false, noRug: false });
 }
 
 export function topBar(ctx, title, opts = {}) {

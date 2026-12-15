@@ -12,7 +12,12 @@ export const core = {
   audioCtx: null,
   muted: false,
   typer: null,
+  typerRect: null,
   pending: null,
+  // 0 = alta, 1 = média, 2 = baixa. Cai sozinho quando o aparelho sofre.
+  quality: 0,
+  fpsCap: 60,
+  dpr: 1,
 };
 
 export function register(name, scene) { core.scenes[name] = scene; }
@@ -83,9 +88,10 @@ export const sfx = {
   motor() { tone(80, 0.5, "sawtooth", 0.025, 120); },
 };
 
-export function setTyper({ value = "", placeholder = "", onInput, onEnter, onBlur } = {}) {
+export function setTyper({ value = "", placeholder = "", onInput, onEnter, onBlur, rect = null } = {}) {
   const el = document.getElementById("typer");
   if (!el) return null;
+  if (rect) core.typerRect = rect;
   el.value = value;
   el.placeholder = placeholder;
   el.oninput = () => onInput && onInput(el.value);
@@ -93,39 +99,72 @@ export function setTyper({ value = "", placeholder = "", onInput, onEnter, onBlu
     if (e.key === "Enter") { e.preventDefault(); onEnter && onEnter(el.value); }
   };
   el.onblur = () => onBlur && onBlur(el.value);
+  el.style.display = "block";
   core.typer = el;
+  positionTyper();
   return el;
+}
+
+function positionTyper() {
+  const el = core.typer, r = core.typerRect, c = core.canvas;
+  if (!el || !r || !c) return;
+  const box = c.getBoundingClientRect();
+  const k = box.width / W;
+  el.style.left = box.left + r.x * k + "px";
+  el.style.top = box.top + r.y * k + "px";
+  el.style.width = Math.max(24, r.w * k) + "px";
+  el.style.height = Math.max(24, r.h * k) + "px";
+  el.style.padding = "0 " + Math.max(12, Math.round(22 * k)) + "px";
+  el.style.fontSize = Math.max(16, Math.round(17 * k)) + "px";
 }
 
 export function focusTyper() {
   const el = document.getElementById("typer");
   if (!el) return;
+  el.style.display = "block";
+  positionTyper();
   el.readOnly = false;
   el.focus({ preventScroll: true });
   const v = el.value;
-  el.setSelectionRange(v.length, v.length);
+  try { el.setSelectionRange(v.length, v.length); } catch (e) {}
 }
 
 export function blurTyper() {
   const el = document.getElementById("typer");
-  if (el) { el.blur(); el.value = ""; el.oninput = null; el.onkeydown = null; }
+  if (el) {
+    el.blur();
+    el.value = "";
+    el.oninput = null;
+    el.onkeydown = null;
+    el.onblur = null;
+    el.style.display = "none";
+  }
+  core.typerRect = null;
 }
 
+const DPR_STEPS = [1.5, 1.2, 1.0];
+
 export function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cap = DPR_STEPS[core.quality] ?? 1.5;
+  const dpr = Math.min(window.devicePixelRatio || 1, cap);
   const cw = window.innerWidth, ch = window.innerHeight;
   const scale = Math.min(cw / W, ch / H);
   const dw = Math.floor(W * scale), dh = Math.floor(H * scale);
   const c = core.canvas;
   c.style.width = dw + "px";
   c.style.height = dh + "px";
-  c.width = Math.floor(W * dpr);
-  c.height = Math.floor(H * dpr);
+  const bw = Math.floor(W * dpr), bh = Math.floor(H * dpr);
+  if (c.width !== bw || c.height !== bh) {
+    c.width = bw;
+    c.height = bh;
+  }
+  core.dpr = dpr;
   const ctx = core.ctx;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = true;
   core.scale = scale;
   core.rect = c.getBoundingClientRect();
+  if (core.typer) positionTyper();
 }
 
 function toLocal(ev) {
@@ -133,10 +172,25 @@ function toLocal(ev) {
   return { x: ((ev.clientX - r.left) / r.width) * W, y: ((ev.clientY - r.top) / r.height) * H };
 }
 
-let last = 0;
+let last = 0, drawn = 0, avg = 16, samples = 0;
+
 function frame(ts) {
-  const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = 0; return; }
+  // trava em 60fps mesmo em tela de 90/120Hz: metade do trabalho de GPU
+  const target = core.fpsCap >= 60 ? 15.5 : 32;
+  if (drawn && ts - drawn < target) return;
+  drawn = ts;
+  const raw = last ? ts - last : 16;
+  const dt = Math.min(0.05, raw / 1000 || 0.016);
   last = ts;
+  // medidor de desempenho: baixa a resolução antes de virar carroça
+  avg += (raw - avg) * 0.06;
+  if (++samples > 90) {
+    samples = 0;
+    if (avg > 25 && core.quality < 2) { core.quality++; resize(); }
+    else if (avg > 32 && core.fpsCap > 30) core.fpsCap = 30;
+  }
   core.t += dt;
   if (core.flash > 0) core.flash = Math.max(0, core.flash - dt * 2.8);
   const ctx = core.ctx;
@@ -154,25 +208,27 @@ function frame(ts) {
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
-  requestAnimationFrame(frame);
 }
 
 export function init(canvas) {
   core.canvas = canvas;
-  core.ctx = canvas.getContext("2d");
+  core.ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
   resize();
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", () => setTimeout(resize, 120));
   window.addEventListener("pointerdown", (ev) => {
     audio();
+    if (ev.target !== core.canvas) return;
+    ev.preventDefault();
     const p = toLocal(ev);
     ui.pointer.x = p.x; ui.pointer.y = p.y; ui.pointer.down = true;
     core.down = true;
     const hit = ui.pick(p.x, p.y);
     if (hit) { if (hit.opts?.silent) sfx.click(); hit.fn && hit.fn(p); }
     if (core.scene && core.scene.down) core.scene.down(p.x, p.y);
-  }, { passive: true });
+  }, { passive: false });
   window.addEventListener("pointerup", (ev) => {
+    if (ev.target !== core.canvas) return;
     const p = toLocal(ev);
     ui.pointer.down = false;
     core.down = false;
