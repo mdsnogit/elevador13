@@ -1,0 +1,20 @@
+{
+  "appId": "com.elevador13.game",
+  "appName": "Elevador 13",
+  "webDir": "www",
+  "backgroundColor": "#201A24",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": ["google.com"]
+    }
+  }
+}

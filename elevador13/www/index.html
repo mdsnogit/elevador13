@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#2E2A33" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>Elevador 13 — Oficina de Engenharia</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+  @font-face{font-family:Fredoka;src:url(assets/fonts/fredoka.woff2) format("woff2");font-weight:400 700;font-display:block}
+  @font-face{font-family:Nunito;src:url(assets/fonts/nunito.woff2) format("woff2");font-weight:400 800;font-display:block}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#221d26;font-family:Nunito,sans-serif}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;background:#2E2A33;touch-action:none}
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#F7EFE1;background:#2E2A33;z-index:9;transition:opacity .35s}
+  #boot h1{font-family:Fredoka,sans-serif;margin:0;font-size:30px;letter-spacing:1px}
+  #boot p{margin:0;opacity:.65;font-size:13px}
+  #boot .bar{width:180px;height:6px;border-radius:3px;background:#4a4250;overflow:hidden}
+  #boot .bar i{display:block;height:100%;width:0;background:#E8A33D;transition:width .2s}
+  #typer{position:fixed;left:-9999px;top:0;width:320px;height:44px;opacity:0;border:0;outline:0;font-size:16px;z-index:-1}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+<div id="boot">
+  <h1>ELEVADOR 13</h1>
+  <p>carregando oficina…</p>
+  <div class="bar"><i id="bootbar"></i></div>
+</div>
+<input id="typer" autocomplete="off" autocapitalize="sentences" spellcheck="false" />
+<script type="module">
+  const bar = document.getElementById('bootbar');
+  let p = 12;
+  const tick = setInterval(() => { p = Math.min(92, p + 7); bar.style.width = p + '%'; }, 90);
+  try { await Promise.all([document.fonts.load('700 24px Fredoka'), document.fonts.load('700 20px Nunito')]); } catch (e) {}
+  const { boot } = await import('./src/game.js');
+  await boot();
+  clearInterval(tick);
+  bar.style.width = '100%';
+  const b = document.getElementById('boot');
+  b.style.opacity = '0';
+  setTimeout(() => b.remove(), 380);
+</script>
+</body>
+</html>

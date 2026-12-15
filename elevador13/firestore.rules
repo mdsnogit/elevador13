@@ -1,0 +1,122 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // A autoridade de admin vem só deste documento, criado no console.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function banDoc(uid) {
+      return get(/databases/$(database)/documents/bans/$(uid));
+    }
+
+    function banned(uid) {
+      return exists(/databases/$(database)/documents/bans/$(uid))
+        && (banDoc(uid).data.permanent == true
+            || banDoc(uid).data.until > request.time.toMillis());
+    }
+
+    function muted(uid) {
+      return exists(/databases/$(database)/documents/mutes/$(uid))
+        && get(/databases/$(database)/documents/mutes/$(uid)).data.until > request.time.toMillis();
+    }
+
+    function globalBanned() {
+      return exists(/databases/$(database)/documents/config/global)
+        && get(/databases/$(database)/documents/config/global).data.ban != null
+        && (get(/databases/$(database)/documents/config/global).data.ban.permanent == true
+            || get(/databases/$(database)/documents/config/global).data.ban.until > request.time.toMillis());
+    }
+
+    // ---------- jogadores ----------
+    match /players/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow create: if isAdmin() || (
+        isUser(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'lastSeen'])
+      );
+      // o dono só pode mudar nome e presença; presentes e bans são do admin
+      allow update: if isAdmin() || (
+        isUser(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'lastSeen'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ---------- chat global ----------
+    match /chat_global/{msgId} {
+      allow read: if true;
+      allow create: if isAdmin() || (
+        signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && !banned(request.auth.uid)
+        && !muted(request.auth.uid)
+        && !globalBanned()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 140
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts', 'deleted', 'system'])
+        && request.resource.data.deleted == false
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- banimentos ----------
+    match /bans/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 200
+        && (request.resource.data.permanent == true || request.resource.data.until is number);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- avisos falsos de ban ----------
+    match /notices/{noticeId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 160;
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- silenciados ----------
+    match /mutes/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ---------- config global (ban de todos) ----------
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- lista de admins ----------
+    match /admins/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow write: if false; // só pelo console do Firebase
+    }
+
+    // ---------- auditoria ----------
+    match /admin_log/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

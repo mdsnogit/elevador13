@@ -1,0 +1,21 @@
+{
+  "name": "elevador13",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Elevador 13 — Oficina de Engenharia. Puzzle 2D de elevadores de hotel.",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080 --bind 127.0.0.1 --directory www",
+    "assets": "capacitor-assets generate --android",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}
