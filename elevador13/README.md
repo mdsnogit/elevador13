@@ -1,152 +1,44 @@
-# Elevador 13 — Oficina de Engenharia
+# Elevador 13: O Ultimo Andar
 
-Puzzle 2D em paisagem sobre consertar elevadores de hotel. Visual aconchegante, 6 hotéis, 30 fases, pets, patrocínios, chat global real e painel de administração escondido.
+Terror cooperativo 2.5D (raycast em Canvas 2D) para ate 4 jogadores. Voce e um tecnico preso num hotel onde o elevador para num andar que nao existe. Ache as 4 pecas, instale no elevador e fuja pelo andar 13 antes de a entidade do porteiro pegar o grupo.
 
-- Canvas 2D puro, 1280×720 virtuais, sem engine pesada.
-- Capacitor 9 para o APK Android.
-- Firebase opcional: login Google, chat global e moderação.
-- Sem Firebase, o jogo roda offline com chat simulado e admin local.
+## Modos
 
-## Estrutura
+- **Offline (bots)**: voce + 3 bots de IA completam o grupo ate 4. Sem internet.
+- **Online (sala 4P)**: o host cria a sala e mostra um codigo de 6 letras/numeros. Os outros jogadores abrem o jogo, vao em ONLINE, digitam o codigo e entram. O host toca em PRONTO para iniciar. Conexão P2P via PeerJS/WebRTC; o host simula a entidade e os bots e sincroniza posicoes, itens e andares.
+- **Dificuldade**: Normal, Pesadelo ou Sem Saida, escolhida no lobby.
 
-```
-www/                 jogo (HTML, JS, fontes, Firebase SDK vendorizado)
-  config.js          configuração do Firebase (preenchida no build)
-  src/               cenas, arte, dados, rede, save
-resources/           ícone e splash de origem
-scripts/             injeção de config e patches do Android
-signing/             keystore de demonstração (assinatura estável)
-firestore.rules      regras de segurança do Firestore
-.github/workflows/   build do APK na raiz do repositório
-```
+## Controles (paisagem)
 
-## Testar no navegador do celular
+- **Stick esquerdo analogico**: andar para qualquer lado.
+- **Arrastar lado direito**: gira a camera (olhar analogico).
+- **FOV**: botao -/+ no menu e pausa, de 60° a 110°. Correr aumenta o FOV.
+- **CORRER**: liga/desliga corrida; gasta folego e faz barulho.
+- **AGACHAR**: devagar e silencioso; sanidade cai menos.
+- **LANTERNA**: gasta bateria. Pilhas pelo mapa restauram.
+- **INTERAGIR**: pegar pecas/pilhas/calmante, reviver companheiro caido, instalar pecas e sair pelo elevador.
+- **GRITAR**: chama aliados, mas atrai a entidade.
+- Teclado PC: WASD/setas, Shift corre, F lanterna, E interagir.
 
-```bash
-npm run serve
-```
+## Sistemas
 
-Abra `http://127.0.0.1:8080`. O login Google web pode ser bloqueado no navegador; o alvo real é o APK.
+- **Sanidade**: cai no escuro e perto da entidade. Zero = REWIND (o andar recomeca).
+- **Entidade**: o antigo porteiro. Aprende com o grupo; correr e gritar atraem.
+- **Bots**: buscam pecas, fogem, instalam e revivem uns aos outros. No online, os bots sao simulados pelo host.
+- **Progressao**: 3 andares ate o amanhecer. Save local guarda nome, FOV, dificuldade, andar maximo e fugas.
 
-## Construir o APK no GitHub Actions
+## Build do APK
 
-O repositório já contém o workflow na raiz. Não precisa instalar Android SDK.
+O APK e compilado na nuvem pelo GitHub Actions, nunca no celular:
 
-### 1. Rodar o build
+1. Abra o repositorio `elevador13` no GitHub.
+2. **Actions -> Build APK -> Run workflow** (push em `main` tambem dispara).
+3. Baixe o artifact **Elevador13-APK** e instale `Elevador13.apk`.
 
-1. Abra o repositório no GitHub.
-2. Vá em **Actions → Build APK → Run workflow**.
-3. Espere o fim. Baixe o artifact **Elevador13-APK**.
-4. Instale o `Elevador13.apk` no Android (permita instalar de fonte desconhecida).
+A keystore de demonstracao em `signing/elevador13.p12` (senha `elevador13`) mantem a mesma assinatura entre builds, entao o APK novo instala por cima do antigo preservando dados locais. Troque a keystore antes de publicar na Play Store.
 
-Esse APK tem chat simulado, sem login, e painel admin local para demonstração.
+## Notas tecnicas
 
-### 2. Atualizações
-
-Rode o workflow de novo. A keystore em `elevador13/signing/elevador13.p12` mantém a mesma assinatura, então o APK novo instala por cima e preserva o save local.
-
-## Ligar o Firebase (chat real + login Google)
-
-### 1. Criar o projeto
-
-1. Abra <https://console.firebase.google.com> e crie um projeto.
-2. Em **Authentication → Sign-in method**, ative **Google**. Escolha um e-mail de suporte.
-3. Em **Firestore Database**, crie o banco em modo de produção. Região sugerida: `southamerica-east1`.
-
-### 2. Registrar o app Android
-
-1. Em **Project settings → Your apps → Add app → Android**.
-2. Package name: `com.elevador13.game`.
-3. Nickname: `Elevador 13`.
-4. Clique em **Register app**.
-5. Em **SHA certificate fingerprints**, adicione as duas digitais abaixo.
-
-```
-SHA-1:   8B:68:B8:85:01:EC:28:4F:B8:42:BB:A6:D9:57:8F:A6:45:AE:2C:2C
-SHA-256: 88:AE:64:65:0A:66:62:A5:E0:71:AF:97:9F:CD:3A:9A:8D:5A:F5:19:9F:83:84:72:DF:22:34:77:6C:F8:C4:BB
-```
-
-6. Baixe o `google-services.json`.
-
-### 3. Registrar o app Web
-
-1. Em **Project settings → Your apps → Add app → Web**.
-2. Apelido: `Elevador 13 Web`.
-3. Copie o objeto `firebaseConfig` gerado.
-
-### 4. Publicar as regras do Firestore
-
-1. Em **Firestore Database → Rules**.
-2. Apague o conteúdo e cole o arquivo `firestore.rules` deste repositório.
-3. Clique em **Publish**.
-
-### 5. Adicionar os secrets no GitHub
-
-Em **Settings → Secrets and variables → Actions → New repository secret**:
-
-| Secret | Conteúdo |
-|---|---|
-| `GOOGLE_SERVICES_JSON` | conteúdo completo do `google-services.json` |
-| `FIREBASE_WEB_CONFIG` | JSON de uma linha do `firebaseConfig` web |
-
-Exemplo do segundo secret:
-
-```json
-{"apiKey":"AIza...","authDomain":"seu-projeto.firebaseapp.com","projectId":"seu-projeto","storageBucket":"seu-projeto.firebasestorage.app","messagingSenderId":"123","appId":"1:123:android:abc"}
-```
-
-Rode **Actions → Build APK** de novo. Agora o APK tem login Google, chat real e banimentos que sobrevivem a reinstalar.
-
-### 6. Virar administrador
-
-1. Instale o APK com Firebase e entre com Google.
-2. No console do Firestore, abra a coleção `players`.
-3. Copie o ID do documento da sua conta (o UID do Firebase Auth).
-4. Crie a coleção `admins` com documento de ID igual ao UID. Pode adicionar o campo `name`.
-5. No jogo, abra o chat e digite:
-
-```
-/elevador13 --override
-```
-
-O comando é interceptado no aparelho e nunca vai para o servidor. A permissão real vem do documento `admins/{uid}` e das regras do Firestore.
-
-## O que o painel admin faz
-
-- Banir todos ou um jogador específico.
-- Duração: 30s, 5min, 30min, 1h, 24h, permanente ou valor personalizado em segundos, minutos ou horas.
-- Desbanir, inclusive o ban global.
-- Publicar aviso falso de ban por até 30 minutos, para todos ou um jogador. Aparece a cada abertura do jogo enquanto estiver válido.
-- Silenciar jogador no chat.
-- Remover mensagem individual do chat.
-- Enviar mensagem como SISTEMA para todos.
-- Dar moedas ou pets para um jogador (chega no próximo login).
-- Ver registro de auditoria de todas as ações.
-
-## Segurança e limites
-
-- As regras do Firestore são a autoridade. `DEV_ADMIN` só funciona no modo offline, sem Firebase; o build com Firebase troca para `false`.
-- O comando secreto só abre a interface. Sem `admins/{uid}`, as escritas são negadas.
-- Banimento é aplicado no cliente e nas regras do chat. Um APK modificado ainda pode jogar offline; não existe DRM em app local.
-- A keystore em `signing/elevador13.p12` é de demonstração, com senha `elevador13`. Ela dá assinatura estável entre builds, então atualizações instalam por cima sem perder o save local. Para publicar na Play Store, troque a keystore, guarde a nova e atualize as digitais SHA no Firebase.
-- Nunca suba `google-services.json` nem senhas para o repositório. Use os secrets do GitHub.
-
-## Se algo falhar
-
-- **Login Google falha no APK:** confira o package `com.elevador13.game`, as digitais SHA-1/SHA-256 e se o secret `GOOGLE_SERVICES_JSON` é o arquivo inteiro. Ative o provedor Google em Authentication.
-- **Chat vazio ou "permissão negada":** publique as regras do `firestore.rules` e faça login. O chat global exige conta Google para escrever.
-- **Comando secreto não abre o painel:** crie `admins/{seu-uid}` no Firestore. O UID aparece em Authentication ou na coleção `players`.
-- **Build falhou no Gradle:** veja o log do step "Build release APK". O projeto usa JDK 21 e compileSdk 37, baixados pelo runner.
-- **Aviso falso não aparece:** ele só aparece se `expiresAt` ainda não venceu e o alvo é `all` ou o seu UID.
-
-## Comandos úteis
-
-```bash
-npm run serve       # servidor local em 127.0.0.1:8080
-npm run android:add # gera a pasta android (uma vez)
-npm run assets      # regenera ícones e splash
-```
-
-## Créditos técnicos
-
-Capacitor, Canvas 2D, Firebase, Web Audio. Feito para rodar leve em celular.
+- Sem Phaser/3D: raycaster proprio em Canvas 2D, texturas e sprites pre-renderizados em cache.
+- Anti-lag: sprites estaticos em cache, sombras pre-renderizadas, resolucao adaptativa e teto de 60 FPS.
+- Online nao usa Firebase para gameplay (tempo real): usa PeerJS (WebRTC) com host autoritativo. Sem internet, use o modo offline.
