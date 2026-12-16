@@ -6,12 +6,12 @@
 // 4. Cole aqui os dados de "Configurações do projeto > Seus apps".
 // Sem apiKey, o jogo funciona offline com chat simulado.
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: "",
+  apiKey: "AIzaSyATu5t_QJRAn7Qm1nzKzCjeqMB3Im_deM4",
+  authDomain: "elevador13dd.firebaseapp.com",
+  projectId: "elevador13dd",
+  storageBucket: "elevador13dd.firebasestorage.app",
+  messagingSenderId: "466331658487",
+  appId: "1:466331658487:web:b07f6253b536e170c38bf2",
 };
 
 // Painel admin local para testes antes de configurar o Firebase.

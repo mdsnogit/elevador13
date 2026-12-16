@@ -8,7 +8,7 @@ export const CDXIZZ_NICK = "cdxizz";
 export const CDXIZZ_EMAIL = "mendescontatos2026@gmail.com";
 const LS_ACCOUNTS = "elevador13_accounts_v1";
 const LS_SESSION = "elevador13_session_v1";
-const V = "../../vendor/firebase/";
+const V = "../vendor/firebase/";
 
 let fb = null, auth = null, db = null;
 let cloudTried = false;
