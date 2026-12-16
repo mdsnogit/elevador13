@@ -41,7 +41,7 @@ export const settingsScene = {
       const on = !!store.settings[k], tx = W - 132, ty = y + 19;
       ctx.fillStyle = on ? C.green : "#D8D2C8"; ctx.beginPath(); ctx.roundRect(tx, ty, 68, 30, 15); ctx.fill();
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(tx + (on ? 50 : 18), ty + 15, 12, 0, 7); ctx.fill();
-      ui.zone(40, y, W - 80, 68, () => { store.settings[k] = !on; store.write(); sfx.click(); }, { silent: true });
+      ui.zone(40, y, W - 80, 68, () => { store.settings[k] = !on; if (k === "sound") core.muted = !store.settings.sound; store.write(); sfx.click(); }, { silent: true });
     });
     hbtn(ctx, "APAGAR PROGRESSO", 40, 790, W - 80, 64, "#FFE4DE", () => { this.confirm = true; sfx.click(); }, { size: 17, ink: C.redD });
     txt(ctx, "Mittens Chess v1 • engine propria • Firebase elevador13dd", W / 2, H - 24, 12, C.ink3, { align: "center", weight: 700 });

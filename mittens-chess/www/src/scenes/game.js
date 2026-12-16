@@ -201,7 +201,6 @@ export const gameScene = {
     const rows = Math.ceil(this.moves.length / 2), start = Math.max(0, rows - 4);
     for (let i = start; i < rows; i++) {
       const y = 940 + (i - start) * 22;
-      const n = Math.floor(this.moves.length / 2) - rows + i + 1;
       const wi = i * 2, bi = i * 2 + 1;
       txt(ctx, (i + 1) + ".", 62, y, 13, C.ink3, { weight: 700 });
       if (this.moves[wi]) txt(ctx, this.moves[wi].san, 100, y, 14, C.ink, { weight: 800 });
@@ -226,7 +225,7 @@ export const gameScene = {
     panel(ctx, 70, 400, W - 140, 370, { r: 24, fill: C.card, stroke: C.line });
     if (this.over) {
       const win = this.over.winner;
-      const t = !win ? "EMPATE" : win === this.playerColor || this.mode === "local" ? "VITORIA!" : "DERROTA";
+      const t = !win ? "EMPATE" : this.mode === "local" ? (win === "w" ? "BRANCAS VENCEM" : "PRETAS VENCEM") : win === this.playerColor ? "VITORIA!" : "DERROTA";
       txt(ctx, t, W / 2, 478, 36, win && win !== this.playerColor && this.mode !== "local" ? C.redD : C.greenD, { align: "center", font: F.d, weight: 700 });
       txt(ctx, this.over.reason, W / 2, 520, 16, C.ink2, { align: "center", weight: 700 });
       hbtn(ctx, "REVANCHE", 120, 580, 220, 66, C.green, () => { sfx.click(); go("game", { mode: this.mode, level: this.level, color: this.playerColor, tc: this.tcText }); }, { size: 18, disabled: this.mode === "online" });

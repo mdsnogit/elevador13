@@ -16,20 +16,21 @@ const PST = {
 const KING_END = table((r, c) => 40 - (Math.abs(3.5 - r) + Math.abs(3.5 - c)) * 10);
 
 export function evaluate(pos) {
-  let score = 0, mat = 0;
+  let mat = 0;
+  for (let i = 0; i < 64; i++) { const p = pos.b[i]; if (p && p.toLowerCase() !== "k") mat += VAL[p.toLowerCase()]; }
+  const endgame = mat < 2600;
+  let score = 0;
   for (let i = 0; i < 64; i++) {
     const p = pos.b[i]; if (!p) continue;
     const t = p.toLowerCase(), white = p === p.toUpperCase();
-    const v = VAL[t]; mat += v;
     const idx = white ? i : (i ^ 56);
-    let s = v + (PST[t] ? PST[t][idx] : 0);
-    if (t === "k" && mat < 2600) s = v + KING_END[idx];
+    const table = t === "k" ? (endgame ? KING_END : PST.k) : PST[t];
+    const s = VAL[t] + (table ? table[idx] : 0);
     score += white ? s : -s;
   }
-  // par de bispos e mobilidade leve
   const wb = pos.b.filter((p) => p === "B").length, bb = pos.b.filter((p) => p === "b").length;
-  if (wb >= 2) score += 22; if (bb >= 2) score -= 22;
-  score += (legalMoves(pos).length) * (pos.turn === "w" ? 2 : -2);
+  if (wb >= 2) score += 22;
+  if (bb >= 2) score -= 22;
   return pos.turn === "w" ? score : -score;
 }
 

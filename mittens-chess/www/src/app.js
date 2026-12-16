@@ -1,4 +1,5 @@
-import { init, register, go } from "./core.js";
+import { init, register, go, core } from "./core.js";
+import { store } from "./store.js";
 import { homeScene } from "./scenes/home.js";
 import { playScene } from "./scenes/play.js";
 import { gameScene } from "./scenes/game.js";
@@ -10,6 +11,7 @@ import { settingsScene } from "./scenes/settings.js";
 export async function boot() {
   const canvas = document.getElementById("game");
   init(canvas);
+  core.muted = !store.settings.sound;
   register("home", homeScene);
   register("play", playScene);
   register("game", gameScene);
