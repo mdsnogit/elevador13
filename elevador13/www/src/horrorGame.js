@@ -260,6 +260,7 @@ export const gameScene = {
   setupFloor(seed, floorNum, keep) {
     this.seed = seed;
     this.floor = clamp(floorNum, 1, 6);
+    if (this.floor >= 6 && !(store.stats.floor13 > 0)) bumpStat("floor13", 1);
     this.ti = this.floor - 1;
     this.theme = THEMES[this.ti];
     const rng = mulberry(seed ^ (this.floor * 7919));
