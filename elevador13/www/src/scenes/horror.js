@@ -291,8 +291,8 @@ export const menuScene = {
     txt(ctx, "O ULTIMO ANDAR — terror cooperativo ate 4 jogadores", W / 2, sy, 17, "#E8A33D", { align: "center", weight: 800, shadow: "rgba(0,0,0,.7)", shadowY: 2 });
     // conta no topo esquerdo
     if (t > 0.75) {
-      const label = account.logged ? account.nick + (account.isAdmin() ? " • ADMIN" : "") : "ENTRAR / CRIAR CONTA";
-      panel(ctx, 24, 20, 310, 42, { r: 21, fill: "rgba(12,9,16,.82)", shadow: false, stroke: account.isAdmin() ? "rgba(232,163,61,.8)" : "rgba(255,255,255,.18)" });
+      const label = account.logged ? account.nick + (account.isAdmin() ? " • ADMIN" : account.adminPending ? " • ADMIN PENDENTE" : "") : "ENTRAR / CRIAR CONTA";
+      panel(ctx, 24, 20, 310, 42, { r: 21, fill: "rgba(12,9,16,.82)", shadow: false, stroke: account.isAdmin() || account.adminPending ? "rgba(232,163,61,.8)" : "rgba(255,255,255,.18)" });
       txt(ctx, label, 42, 47, 14, account.logged ? "#F7EFE1" : "#E8A33D", { weight: 800 });
       ui.zone(24, 20, 310, 42, () => { sfx.click(); go("account", { from: "menu" }); }, { silent: true });
     }
@@ -439,7 +439,8 @@ export const accountScene = {
       hbtn(ctx, "RECUPERAR", W / 2 - 150, 470, 300, 52, this.busy ? "#4A423E" : "#6F9A66", () => this.submit(), { size: 17, disabled: this.busy });
     }
     if (this.msg) wrap(ctx, this.msg, 430, 574, 420, 13, 18, this.msg.startsWith("Pronto") || this.msg.includes("Enviamos") || this.msg.includes("alterada") ? "#A8C8A0" : "#E8836F", { align: "center", weight: 700 });
-    if (account.logged) txt(ctx, "Conectado como " + account.nick + (account.isAdmin() ? "  •  ADMIN" : "") + (account.cloud ? "  •  nuvem" : "  •  local"), W / 2, 612, 13, "#E8A33D", { align: "center", weight: 800 });
+    if (account.logged) txt(ctx, "Conectado como " + account.nick + (account.isAdmin() ? "  •  ADMIN" : "") + (account.cloud ? "  •  nuvem" : account.cached ? "  •  sessao salva" : "  •  local"), W / 2, account.adminPending ? 594 : 612, 12, "#E8A33D", { align: "center", weight: 800 });
+    if (account.logged && account.adminPending) txt(ctx, "Admin pendente: Firestore → admins → documento " + (account.uid || "UID"), W / 2, 612, 10, "#E8836F", { align: "center", weight: 800 });
     hbtn(ctx, "VOLTAR", 40, 636, 180, 50, "#4A423E", () => { sfx.click(); go(this.returnScene, this.returnScene === "lobby" ? { mode: "offline" } : {}); }, { size: 15 });
     if (account.logged) hbtn(ctx, "SAIR DA CONTA", W - 220, 636, 180, 50, "#8E3B2C", () => { account.logout(); sfx.click(); }, { size: 14 });
   },

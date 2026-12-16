@@ -1347,7 +1347,8 @@ export const gameScene = {
       for (let k = 0; k <= 40; k++) arr.push(`rgba(${fogRgb},${(k / 40).toFixed(3)})`);
       fogPal = this._fogPal = { rgb: fogRgb, arr };
     }
-    for (let i = 0; i < cols; i++) {
+    const colStep = core.quality >= 1 ? 2 : 1;
+    for (let i = 0; i < cols; i += colStep) {
       const camX = 2 * (i / (cols - 1)) - 1;
       const rayA = me.a + camX * fov / 2;
       const rdx = Math.cos(rayA), rdy = Math.sin(rayA);
@@ -1366,7 +1367,8 @@ export const gameScene = {
       if (side === 0) euclid = sdx - ddx; else euclid = sdy - ddy;
       euclid = Math.max(0.06, euclid);
       const perp = Math.max(0.06, euclid * Math.cos(camX * fov / 2));
-      this.zbuf[i] = perp;
+      for (let j = i; j < Math.min(i + colStep, cols); j++) this.zbuf[j] = perp;
+      const sliceW = SLICE * colStep;
       const wallH = proj / perp;
       const floorY = horizon + proj * camH / perp;
       const y0 = floorY - wallH;
@@ -1377,12 +1379,12 @@ export const gameScene = {
         if (side === 0) wallX = me.y + euclid * rdy; else wallX = me.x + euclid * rdx;
         wallX -= Math.floor(wallX);
         const texX = clamp(Math.floor(wallX * 126), 0, 126);
-        ctx.drawImage(tex, texX, 0, 2, 128, i * SLICE, y0, SLICE + 0.6, wallH);
-      } else { ctx.fillStyle = T.wallA; ctx.fillRect(i * SLICE, y0, SLICE + 0.6, wallH); }
+        ctx.drawImage(tex, texX, 0, 2, 128, i * SLICE, y0, sliceW + 0.6, wallH);
+      } else { ctx.fillStyle = T.wallA; ctx.fillRect(i * SLICE, y0, sliceW + 0.6, wallH); }
       // sombreamento lateral + nevoa tematica
       let fog = clamp((euclid - fogStart) / fogRange, 0, fogMax);
       if (side === 1) fog = Math.min(0.97, fog + 0.11);
-      if (fog > 0.02) { ctx.fillStyle = fogPal.arr[Math.min(40, Math.round(fog * 40))]; ctx.fillRect(i * SLICE, y0, SLICE + 0.65, wallH); }
+      if (fog > 0.02) { ctx.fillStyle = fogPal.arr[Math.min(40, Math.round(fog * 40))]; ctx.fillRect(i * SLICE, y0, sliceW + 0.65, wallH); }
     }
     // sprites do elevador / itens
     for (const it of this.items) {
@@ -1935,7 +1937,10 @@ export const gameScene = {
     ctx.fillStyle = "rgba(6,4,10,.84)"; ctx.fillRect(0, 0, W, H);
     txt(ctx, "PAUSADO", W / 2, 112, 54, "#F7EFE1", { align: "center", font: F.d, weight: 700, shadow: "rgba(0,0,0,.7)", shadowY: 3 });
     txt(ctx, "a entidade espera. pacientemente.", W / 2, 144, 15, "rgba(247,239,225,.65)", { align: "center", weight: 700 });
-    hbtn(ctx, "CONTINUAR", W / 2 - 180, 170, 360, 54, "#C27E1C", () => { this.paused = false; sfx.click(); });
+    if (account.isAdmin()) {
+      hbtn(ctx, "CONTINUAR", W / 2 - 360, 170, 340, 54, "#C27E1C", () => { this.paused = false; sfx.click(); });
+      hbtn(ctx, "PAINEL ADMIN", W / 2 + 20, 170, 340, 54, "#6B4C8A", () => { this.openAdmin(); }, { size: 16 });
+    } else hbtn(ctx, "CONTINUAR", W / 2 - 180, 170, 360, 54, "#C27E1C", () => { this.paused = false; sfx.click(); });
     drawSlider(ctx, PAUSE_SENS, store.sens);
     drawSlider(ctx, PAUSE_FOV, store.fov);
     hbtn(ctx, core.muted ? "SOM: OFF" : "SOM: ON", W / 2 - 180, 398, 360, 48, "#5B4A5E", () => { core.muted = !core.muted; sfx.click(); }, { size: 16 });

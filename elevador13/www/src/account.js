@@ -70,6 +70,7 @@ async function initCloud() {
     fb = { ...appMod, ...authMod, ...fsMod };
     auth = fb.getAuth(app);
     db = fb.getFirestore(app);
+    try { if (fb.setPersistence && fb.browserLocalPersistence) await fb.setPersistence(auth, fb.browserLocalPersistence); } catch (e) {}
     return true;
   } catch (e) {
     console.warn("Firebase indisponivel; usando conta local.", e && e.message);
@@ -102,24 +103,45 @@ function hookStore() {
     originalWrite();
     if (current) {
       current.progress = store.export();
-      if (!current.cloud) {
-        const all = loadAccounts();
-        if (all[current.nickLower]) { all[current.nickLower].progress = current.progress; all[current.nickLower].lastSeen = nowIso(); saveAccounts(all); }
+      const all = loadAccounts();
+      if (all[current.nickLower]) {
+        all[current.nickLower].progress = current.progress;
+        all[current.nickLower].lastSeen = nowIso();
+        saveAccounts(all);
       }
       scheduleCloudSave();
     }
   };
 }
 
-function setSession(nickLower) {
-  try { localStorage.setItem(LS_SESSION, nickLower || ""); } catch (e) {}
+function setSession(data) {
+  try {
+    if (!data) { localStorage.removeItem(LS_SESSION); return; }
+    const obj = typeof data === "string" ? { nickLower: data } : data;
+    localStorage.setItem(LS_SESSION, JSON.stringify({ v: 2, ...obj }));
+  } catch (e) {}
 }
 function getSession() {
-  try { return localStorage.getItem(LS_SESSION) || ""; } catch (e) { return ""; }
+  try {
+    const raw = localStorage.getItem(LS_SESSION) || "";
+    if (!raw) return null;
+    try { const d = JSON.parse(raw); if (d && typeof d === "object") return d; } catch (e) {}
+    return { nickLower: raw };
+  } catch (e) { return null; }
+}
+function cacheCloudAccount(acc) {
+  if (!acc || !acc.cloud || !acc.nickLower) return;
+  const all = loadAccounts();
+  all[acc.nickLower] = Object.assign({}, all[acc.nickLower], {
+    nick: acc.nick, nickLower: acc.nickLower, uid: acc.uid || "", cloud: true,
+    admin: !!acc.admin, progress: acc.progress || store.export(), lastSeen: nowIso(),
+  });
+  saveAccounts(all);
 }
 
 function applyCurrent(acc) {
   current = acc;
+  if (acc.cloud && !acc.cached) cacheCloudAccount(acc);
   store.name = acc.nick;
   if (acc.cloud) {
     if (acc.progress) store.mergeCloud(acc.progress);
@@ -135,30 +157,54 @@ export const account = {
   get current() { return current; },
   get nick() { return current ? current.nick : ""; },
   get logged() { return !!current; },
-  get cloud() { return !!(current && current.cloud); },
-  isAdmin() { return !!(current && current.admin); },
+  get cloud() { return !!(current && current.cloud && !current.cached); },
+  get cached() { return !!(current && current.cached); },
+  get uid() { return current ? (current.uid || "") : ""; },
+  get adminPending() { return !!(current && current.adminPending); },
+  isAdmin() { return !!(current && current.admin === true); },
 
   async init() {
     hookStore();
     const hasCloud = await initCloud();
-    const sess = getSession();
     if (hasCloud && auth) {
+      try { if (auth.authStateReady) await auth.authStateReady(); } catch (e) {}
       const u = auth.currentUser;
       if (u) {
         try {
-          const prof = await cloudGetProfile(u.uid);
+          let prof = await cloudGetProfile(u.uid);
+          if (!prof) {
+            const s0 = getSession() || {};
+            const guess = (s0.nick || (u.email === CDXIZZ_EMAIL ? CDXIZZ_NICK : String(u.email || "").split("@")[0])).slice(0, 18);
+            if (validNick(guess) === "") {
+              prof = profileFromStore(guess, { uid: u.uid, admin: false, recoveryEmail: normNick(guess) === CDXIZZ_NICK ? CDXIZZ_EMAIL : "" });
+              try { await fb.setDoc(fb.doc(db, "profiles", u.uid), prof, { merge: true }); } catch (x) {}
+            }
+          }
           if (prof) {
             const adm = await fb.getDoc(fb.doc(db, "admins", u.uid)).catch(() => null);
-            applyCurrent({ uid: u.uid, nick: prof.nick || u.displayName || store.name, nickLower: normNick(prof.nick || store.name), email: u.email, cloud: true, admin: !!(adm && adm.exists()), progress: prof });
-            return;
+            const nick = prof.nick || u.displayName || store.name;
+            const lower = normNick(nick);
+            applyCurrent({ uid: u.uid, nick, nickLower: lower, email: u.email, cloud: true, admin: !!(adm && adm.exists()), adminPending: lower === CDXIZZ_NICK && !(adm && adm.exists()), progress: prof });
+            setSession({ nickLower: lower, nick, uid: u.uid, cloud: true });
+            return current;
           }
         } catch (e) {}
       }
     }
+    const sess = getSession();
     if (sess) {
+      const lower = normNick(sess.nickLower || sess.nick);
       const all = loadAccounts();
-      const acc = all[sess];
-      if (acc) applyCurrent({ ...acc, nickLower: sess, cloud: false });
+      const acc = all[lower];
+      if (acc) {
+        if (!acc.cloud && lower === CDXIZZ_NICK && !acc.admin) { acc.admin = true; all[lower] = acc; saveAccounts(all); }
+        const cachedCloud = !!(acc.cloud || sess.cloud);
+        applyCurrent({
+          ...acc, nickLower: lower, cloud: cachedCloud, cached: cachedCloud,
+          admin: cachedCloud ? false : !!acc.admin,
+          adminPending: cachedCloud && lower === CDXIZZ_NICK,
+        });
+      }
     }
     return current;
   },
@@ -186,10 +232,16 @@ export const account = {
         });
         const prof = await cloudGetProfile(uid);
         const adm = await fb.getDoc(fb.doc(db, "admins", uid)).catch(() => null);
-        applyCurrent({ uid, nick, nickLower: lower, email, cloud: true, admin: !!(adm && adm.exists()), progress: prof });
-        setSession(lower);
+        const isAdm = !!(adm && adm.exists());
+        applyCurrent({ uid, nick, nickLower: lower, email, cloud: true, admin: isAdm, adminPending: lower === CDXIZZ_NICK && !isAdm, progress: prof });
+        setSession({ nickLower: lower, nick, uid, cloud: true });
         return { ok: true, cloud: true };
       } catch (e) {
+        if (e && e.code === "auth/email-already-in-use") {
+          const r = await this.login(nick, pass);
+          if (r.ok) return { ...r, message: "Conta ja existia. Entrou." };
+          return r;
+        }
         try { if (auth.currentUser) await fb.deleteUser(auth.currentUser); } catch (x) {}
         return { ok: false, error: (e && e.message) || "Nao foi possivel criar a conta." };
       }
@@ -204,7 +256,7 @@ export const account = {
     };
     all[lower] = acc; saveAccounts(all);
     applyCurrent({ ...acc, cloud: false });
-    setSession(lower);
+    setSession({ nickLower: lower, nick, cloud: false });
     return { ok: true, cloud: false };
   },
 
@@ -217,17 +269,45 @@ export const account = {
       try {
         const uref = fb.doc(db, "usernames", lower);
         const snap = await fb.getDoc(uref);
-        if (!snap.exists()) return { ok: false, error: "Nick nao encontrado." };
-        const data = snap.data();
         const email = lower === CDXIZZ_NICK ? CDXIZZ_EMAIL : lower + "@elevador13.app";
+        let data = snap.exists() ? snap.data() : null;
         const cred = await fb.signInWithEmailAndPassword(auth, email, pass);
-        const prof = await cloudGetProfile(cred.user.uid);
-        const adm = await fb.getDoc(fb.doc(db, "admins", cred.user.uid)).catch(() => null);
-        applyCurrent({ uid: cred.user.uid, nick: data.nick || nick, nickLower: lower, email, cloud: true, admin: !!(adm && adm.exists()), progress: prof });
-        setSession(lower);
+        const uid = cred.user.uid;
+        const dn = (data && data.nick) || nick;
+        if (data && data.uid && data.uid !== uid) {
+          try { await fb.signOut(auth); } catch (x) {}
+          return { ok: false, error: "Este nick pertence a outra conta." };
+        }
+        // conta criada direto no console: completa usernames e profiles
+        if (!data) {
+          try { await fb.setDoc(uref, { uid, nick: dn, createdAt: nowIso() }); } catch (x) {}
+        }
+        let prof = await cloudGetProfile(uid);
+        if (!prof) {
+          prof = profileFromStore(dn, { uid, admin: false, recoveryEmail: lower === CDXIZZ_NICK ? CDXIZZ_EMAIL : "" });
+          try { await fb.setDoc(fb.doc(db, "profiles", uid), prof, { merge: true }); } catch (x) {}
+        }
+        const adm = await fb.getDoc(fb.doc(db, "admins", uid)).catch(() => null);
+        const isAdm = !!(adm && adm.exists());
+        applyCurrent({ uid, nick: dn, nickLower: lower, email, cloud: true, admin: isAdm, adminPending: lower === CDXIZZ_NICK && !isAdm, progress: prof });
+        setSession({ nickLower: lower, nick: dn, uid, cloud: true });
         return { ok: true, cloud: true };
       } catch (e) {
-        return { ok: false, error: (e && e.message) || "Nick ou senha invalidos." };
+        const all = loadAccounts();
+        const acc = all[lower];
+        if (acc && acc.salt && acc.passHash) {
+          const h = await hashPass(pass, acc.salt);
+          if (h === acc.passHash) {
+            acc.lastSeen = nowIso();
+            if (lower === CDXIZZ_NICK && !acc.admin) acc.admin = true;
+            saveAccounts(all);
+            applyCurrent({ ...acc, cloud: false });
+            setSession({ nickLower: lower, nick: acc.nick, cloud: false });
+            return { ok: true, cloud: false, message: "Entrou na conta local." };
+          }
+        }
+        const msg = e && e.code === "auth/invalid-credential" ? "Nick ou senha invalidos." : (e && e.message) || "Nick ou senha invalidos.";
+        return { ok: false, error: msg };
       }
     }
     const all = loadAccounts();
@@ -236,9 +316,10 @@ export const account = {
     const h = await hashPass(pass, acc.salt);
     if (h !== acc.passHash) return { ok: false, error: "Senha incorreta." };
     acc.lastSeen = nowIso();
+    if (lower === CDXIZZ_NICK && !acc.admin) acc.admin = true;
     saveAccounts(all);
     applyCurrent({ ...acc, cloud: false });
-    setSession(lower);
+    setSession({ nickLower: lower, nick: acc.nick, cloud: false });
     return { ok: true, cloud: false };
   },
 
@@ -263,7 +344,7 @@ export const account = {
 
   logout() {
     if (fb && auth) { try { fb.signOut(auth); } catch (e) {} }
-    current = null; setSession("");
+    current = null; setSession(null);
   },
 
   async grant(nick, payload = {}) {
@@ -276,7 +357,8 @@ export const account = {
     const stats = payload.stats && typeof payload.stats === "object" ? payload.stats : null;
     if (!coupons && !frags && !skinId && !tapeId && !stats) return { ok: false, error: "Nada para entregar." };
     const hasCloud = await initCloud();
-    if (hasCloud) {
+    const useCloud = !!(hasCloud && current && current.cloud && auth && auth.currentUser);
+    if (useCloud) {
       try {
         const us = await fb.getDoc(fb.doc(db, "usernames", lower));
         if (!us.exists()) return { ok: false, error: "Nick nao encontrado na nuvem." };
