@@ -147,7 +147,9 @@ const DPR_STEPS = [1.5, 1.2, 1.0];
 export function resize() {
   const cap = DPR_STEPS[core.quality] ?? 1.5;
   const dpr = Math.min(window.devicePixelRatio || 1, cap);
-  const cw = window.innerWidth, ch = window.innerHeight;
+  const stage = document.getElementById("stage");
+  const cw = (stage && stage.clientWidth) || window.innerWidth;
+  const ch = (stage && stage.clientHeight) || window.innerHeight;
   const scale = Math.min(cw / W, ch / H);
   const dw = Math.floor(W * scale), dh = Math.floor(H * scale);
   const c = core.canvas;
