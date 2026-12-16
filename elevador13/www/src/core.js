@@ -173,6 +173,7 @@ function toLocal(ev) {
 }
 
 let last = 0, drawn = 0, avg = 16, samples = 0;
+const activePointers = new Set();
 
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -223,21 +224,28 @@ export function init(canvas) {
     const p = toLocal(ev);
     ui.pointer.x = p.x; ui.pointer.y = p.y; ui.pointer.down = true;
     core.down = true;
+    const id = ev.pointerId ?? 1;
+    activePointers.add(id);
     const hit = ui.pick(p.x, p.y);
     if (hit) { if (hit.opts?.silent) sfx.click(); hit.fn && hit.fn(p); }
-    if (core.scene && core.scene.down) core.scene.down(p.x, p.y);
+    if (core.scene && core.scene.down) core.scene.down(p.x, p.y, id);
   }, { passive: false });
-  window.addEventListener("pointerup", (ev) => {
-    if (ev.target !== core.canvas) return;
+  function endPointer(ev) {
+    const id = ev.pointerId ?? 1;
+    if (!activePointers.has(id)) return;
+    activePointers.delete(id);
+    if (!activePointers.size) { ui.pointer.down = false; core.down = false; }
     const p = toLocal(ev);
-    ui.pointer.down = false;
-    core.down = false;
-    if (core.scene && core.scene.up) core.scene.up(p.x, p.y);
-  }, { passive: true });
+    if (core.scene && core.scene.up) core.scene.up(p.x, p.y, id);
+  }
+  window.addEventListener("pointerup", endPointer, { passive: true });
+  window.addEventListener("pointercancel", endPointer, { passive: true });
   window.addEventListener("pointermove", (ev) => {
     const p = toLocal(ev);
     ui.pointer.x = p.x; ui.pointer.y = p.y;
-    if (core.scene && core.scene.move) core.scene.move(p.x, p.y);
+    const id = ev.pointerId ?? 1;
+    if (activePointers.size && !activePointers.has(id)) return;
+    if (core.scene && core.scene.move) core.scene.move(p.x, p.y, id);
   }, { passive: true });
   window.addEventListener("keydown", (e) => {
     if (core.typer && document.activeElement === core.typer) return;
