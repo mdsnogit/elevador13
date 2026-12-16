@@ -1,0 +1,1 @@
+{ "name": "Mittens Chess", "short_name": "Mittens", "start_url": "./", "display": "standalone", "background_color": "#FFF8EC", "theme_color": "#58CC02", "orientation": "portrait" }

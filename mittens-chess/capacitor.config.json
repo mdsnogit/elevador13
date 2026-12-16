@@ -1,0 +1,12 @@
+{
+  "appId": "com.mittens.chess",
+  "appName": "Mittens Chess",
+  "webDir": "www",
+  "backgroundColor": "#FFF8EC",
+  "server": { "androidScheme": "https" },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

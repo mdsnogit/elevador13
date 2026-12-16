@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#FFF8EC" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>Mittens Chess</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+  @font-face{font-family:Fredoka;src:url(assets/fonts/fredoka.woff2) format("woff2");font-weight:400 700;font-display:block}
+  @font-face{font-family:Nunito;src:url(assets/fonts/nunito.woff2) format("woff2");font-weight:400 800;font-display:block}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#FFF8EC;font-family:Nunito,sans-serif}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(env(safe-area-inset-top,0px),26px) max(env(safe-area-inset-right,0px),0px) max(env(safe-area-inset-bottom,0px),8px) max(env(safe-area-inset-left,0px),0px)}
+  #stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;background:#FFF8EC;touch-action:none;border-radius:0}
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#2C2A26;background:#FFF8EC;z-index:9;transition:opacity .35s}
+  #boot h1{font-family:Fredoka,sans-serif;margin:0;font-size:34px;letter-spacing:1px;color:#58CC02}
+  #boot p{margin:0;opacity:.65;font-size:13px}
+  #boot .bar{width:180px;height:8px;border-radius:4px;background:#E8DCC8;overflow:hidden}
+  #boot .bar i{display:block;height:100%;width:0;background:#58CC02;transition:width .2s}
+  #typer{position:fixed;left:0;top:0;display:none;width:640px;height:60px;padding:0 22px;border:0;outline:0;background:transparent;color:transparent;caret-color:transparent;opacity:.02;font-family:Nunito,sans-serif;font-weight:700;font-size:17px;z-index:6;touch-action:auto}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage"><canvas id="game"></canvas></div></div>
+<div id="boot">
+  <h1>MITTENS CHESS</h1>
+  <p>afinando os bigodes...</p>
+  <div class="bar"><i id="bootbar"></i></div>
+</div>
+<input id="typer" autocomplete="off" autocapitalize="sentences" spellcheck="false" />
+<script src="vendor/peerjs.min.js"></script>
+<script type="module">
+  const bar = document.getElementById('bootbar');
+  let p = 12;
+  const tick = setInterval(() => { p = Math.min(92, p + 7); bar.style.width = p + '%'; }, 90);
+  try { await Promise.all([document.fonts.load('700 24px Fredoka'), document.fonts.load('700 20px Nunito')]); } catch (e) {}
+  const { boot } = await import('./src/app.js');
+  await boot();
+  clearInterval(tick);
+  bar.style.width = '100%';
+  const b = document.getElementById('boot');
+  b.style.opacity = '0';
+  setTimeout(() => b.remove(), 380);
+</script>
+</body>
+</html>

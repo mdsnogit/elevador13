@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    paths:
+      - "elevador13/**"
+      - ".github/workflows/build.yml"
 
 jobs:
   apk:

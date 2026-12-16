@@ -1,0 +1,22 @@
+{
+  "name": "mittens-chess",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mittens Chess - xadrez para Android com bot, presencial e online P2P.",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080 --bind 127.0.0.1 --directory www",
+    "assets": "capacitor-assets generate --android",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "test": "node tests/engine.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}
