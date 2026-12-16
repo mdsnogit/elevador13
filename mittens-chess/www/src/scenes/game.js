@@ -1,6 +1,6 @@
 // Partida: presencial, contra bot e online. Inclui premove (lance na vez do oponente).
 import { W, H, C, F } from "../theme.js";
-import { txt, panel, wrap } from "../ui.js";
+import { txt, panel, wrap, ui } from "../ui.js";
 import { core, go, sfx } from "../core.js";
 import { store } from "../store.js";
 import { initialPos, makeMove, legalMoves, san, gameStatus, uciToMove, moveToUci, other, sqName } from "../engine.js";
@@ -169,6 +169,35 @@ export const gameScene = {
     this.coachMsg("Dica: tente " + san(this.pos, m) + ". Depois confere se da xeque.");
     sfx.ding();
   },
+  modalDown(x, y) {
+    const hit = (rx, ry, rw, rh) => x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
+    if (this.over) {
+      if (hit(120, 580, 220, 66) && this.mode !== "online") {
+        sfx.click();
+        go("game", { mode: this.mode, level: this.level, color: this.playerColor, tc: this.tcText });
+      } else if (hit(380, 580, 220, 66)) { sfx.click(); go("home"); }
+    } else if (this.drawOffer) {
+      if (hit(120, 580, 220, 66)) { this.sendNet({ t: "drawAccept" }); this.drawOffer = false; this.finish(null, "empate acordado"); }
+      else if (hit(380, 580, 220, 66)) { this.sendNet({ t: "drawDecline" }); this.drawOffer = false; }
+    } else if (this.opponentLeft) {
+      if (hit(200, 580, 320, 66)) go("home");
+    } else if (this.confirmExit) {
+      if (hit(120, 580, 220, 66)) this.confirmExit = false;
+      else if (hit(380, 580, 220, 66)) go("home");
+    }
+  },
+  down(x, y, id) {
+    if (this.over || this.opponentLeft || this.confirmExit || this.drawOffer) { this.modalDown(x, y); return; }
+    this.board.down(x, y);
+  },
+  move(x, y, id) {
+    if (this.over || this.opponentLeft || this.confirmExit || this.drawOffer) return;
+    this.board.move(x, y);
+  },
+  up(x, y, id) {
+    if (this.over || this.opponentLeft || this.confirmExit || this.drawOffer) return;
+    this.board.up(x, y);
+  },
   update(dt) {
     if (!this.over && !this.paused && this.clockOn) {
       const t = this.pos.turn;
@@ -221,6 +250,7 @@ export const gameScene = {
   },
   drawOver(ctx) {
     if (!this.over && !this.opponentLeft && !this.confirmExit && !this.drawOffer) return;
+    ui.zone(0, 0, W, H, () => {}, { silent: true });
     ctx.fillStyle = "rgba(20,16,12,.55)"; ctx.fillRect(0, 0, W, H);
     panel(ctx, 70, 400, W - 140, 370, { r: 24, fill: C.card, stroke: C.line });
     if (this.over) {
@@ -228,21 +258,21 @@ export const gameScene = {
       const t = !win ? "EMPATE" : this.mode === "local" ? (win === "w" ? "BRANCAS VENCEM" : "PRETAS VENCEM") : win === this.playerColor ? "VITORIA!" : "DERROTA";
       txt(ctx, t, W / 2, 478, 36, win && win !== this.playerColor && this.mode !== "local" ? C.redD : C.greenD, { align: "center", font: F.d, weight: 700 });
       txt(ctx, this.over.reason, W / 2, 520, 16, C.ink2, { align: "center", weight: 700 });
-      hbtn(ctx, "REVANCHE", 120, 580, 220, 66, C.green, () => { sfx.click(); go("game", { mode: this.mode, level: this.level, color: this.playerColor, tc: this.tcText }); }, { size: 18, disabled: this.mode === "online" });
-      hbtn(ctx, "SAIR", 380, 580, 220, 66, C.bg2, () => { sfx.click(); go("home"); }, { size: 18, ink: C.ink2 });
+      hbtn(ctx, "REVANCHE", 120, 580, 220, 66, C.green, () => {}, { size: 18, disabled: this.mode === "online" });
+      hbtn(ctx, "SAIR", 380, 580, 220, 66, C.bg2, () => {}, { size: 18, ink: C.ink2 });
     } else if (this.drawOffer) {
       txt(ctx, "Empate?", W / 2, 480, 32, C.ink, { align: "center", font: F.d, weight: 700 });
       txt(ctx, "O oponente ofereceu empate.", W / 2, 518, 15, C.ink2, { align: "center", weight: 700 });
-      hbtn(ctx, "ACEITAR", 120, 580, 220, 66, C.green, () => { this.sendNet({ t: "drawAccept" }); this.drawOffer = false; this.finish(null, "empate acordado"); }, { size: 18 });
-      hbtn(ctx, "RECUSAR", 380, 580, 220, 66, C.bg2, () => { this.sendNet({ t: "drawDecline" }); this.drawOffer = false; }, { size: 18, ink: C.ink2 });
+      hbtn(ctx, "ACEITAR", 120, 580, 220, 66, C.green, () => {}, { size: 18 });
+      hbtn(ctx, "RECUSAR", 380, 580, 220, 66, C.bg2, () => {}, { size: 18, ink: C.ink2 });
     } else if (this.opponentLeft) {
       txt(ctx, "Oponente saiu", W / 2, 480, 30, C.ink, { align: "center", font: F.d, weight: 700 });
       txt(ctx, "A conexao caiu ou ele fechou o app.", W / 2, 518, 15, C.ink2, { align: "center", weight: 700 });
-      hbtn(ctx, "VOLTAR AO MENU", 200, 580, 320, 66, C.green, () => go("home"), { size: 18 });
+      hbtn(ctx, "VOLTAR AO MENU", 200, 580, 320, 66, C.green, () => {}, { size: 18 });
     } else if (this.confirmExit) {
       txt(ctx, "Sair da partida?", W / 2, 480, 30, C.ink, { align: "center", font: F.d, weight: 700 });
-      hbtn(ctx, "CONTINUAR", 120, 580, 220, 66, C.green, () => { this.confirmExit = false; }, { size: 18 });
-      hbtn(ctx, "SAIR", 380, 580, 220, 66, C.red, () => { this.confirmExit = false; go("home"); }, { size: 18 });
+      hbtn(ctx, "CONTINUAR", 120, 580, 220, 66, C.green, () => {}, { size: 18 });
+      hbtn(ctx, "SAIR", 380, 580, 220, 66, C.red, () => {}, { size: 18 });
     }
   },
   draw(ctx) {

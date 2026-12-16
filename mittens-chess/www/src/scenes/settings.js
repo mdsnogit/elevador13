@@ -46,6 +46,7 @@ export const settingsScene = {
     hbtn(ctx, "APAGAR PROGRESSO", 40, 790, W - 80, 64, "#FFE4DE", () => { this.confirm = true; sfx.click(); }, { size: 17, ink: C.redD });
     txt(ctx, "Mittens Chess v1 • engine propria • Firebase elevador13dd", W / 2, H - 24, 12, C.ink3, { align: "center", weight: 700 });
     if (this.confirm) {
+      ui.zone(0, 0, W, H, () => {}, { silent: true });
       ctx.fillStyle = "rgba(20,16,12,.55)"; ctx.fillRect(0, 0, W, H);
       panel(ctx, 70, 480, W - 140, 280, { r: 22, fill: C.card, stroke: C.line });
       txt(ctx, "Apagar tudo?", W / 2, 540, 28, C.ink, { align: "center", font: F.d, weight: 700 });

@@ -1,5 +1,5 @@
 import { W, H, C, F } from "../theme.js";
-import { txt, panel, wrap } from "../ui.js";
+import { txt, panel, wrap, ui } from "../ui.js";
 import { core, go, sfx } from "../core.js";
 import { store } from "../store.js";
 import { bgDoodles, topBar, hbtn, catMascot } from "../ui2.js";
@@ -42,6 +42,7 @@ export const trainerScene = {
     });
     hbtn(ctx, "TREINAR COM PUZZLES", 80, 1080, W - 160, 76, C.purple, () => { sfx.click(); go("puzzles"); }, { size: 20 });
     if (this.open) {
+      ui.zone(0, 0, W, H, () => {}, { silent: true });
       ctx.fillStyle = "rgba(20,16,12,.55)"; ctx.fillRect(0, 0, W, H);
       panel(ctx, 48, 380, W - 96, 420, { r: 24, fill: C.card, stroke: C.line });
       txt(ctx, this.open.n, 80, 438, 30, C.ink, { font: F.d, weight: 700 });

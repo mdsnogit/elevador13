@@ -15,13 +15,14 @@ export const onlineScene = {
     this.codeDraft = "";
     this.rooms = []; this.roomErr = ""; this.status = "";
     this.waiting = null; this.remoteNick = ""; this.dead = false;
-    this.field = null; this._hb = null; this._unsub = null;
+    this.field = null; this._hb = null; this._unsub = null; this.handoff = false;
     watchRooms((rows, err) => { if (this.dead) return; this.rooms = rows; this.roomErr = err || ""; }).then((un) => { if (this.dead) { try { un && un(); } catch (e) {} } else this._unsub = un; });
   },
   leave() {
     this.dead = true;
     try { this._unsub && this._unsub(); } catch (e) {}
     clearInterval(this._hb);
+    if (this.handoff) { blurTyper(); return; }
     if (this.waiting) closeRoom(this.waiting.code);
     NET.destroy(); blurTyper();
   },
@@ -70,6 +71,7 @@ export const onlineScene = {
       clearInterval(this._hb);
       const code = this.waiting ? this.waiting.code : "";
       this.waiting = null;
+      this.handoff = true;
       sfx.ding();
       go("game", { mode: "online", color: "w", tc: this.tc, roomCode: code, opponent: this.remoteNick });
     }
@@ -90,6 +92,7 @@ export const onlineScene = {
   joinData(d) {
     if (!d) return;
     if (d.t === "start") {
+      this.handoff = true;
       sfx.ding();
       go("game", { mode: "online", color: d.color === "w" ? "w" : "b", tc: d.tc || this.tc, roomCode: this.joinCode, opponent: d.hostNick || "Host" });
     }
