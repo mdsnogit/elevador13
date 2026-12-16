@@ -1,17 +1,20 @@
 // Cena de jogo: raycast 2.5D, camera com inercia/pitch, PULSO, eventos, esconderijos e missoes.
 import { W, H, F } from "./theme.js";
 import { rr, txt, button, panel, ui, clamp, lerp, wrap } from "./ui.js";
-import { core, sfx, go } from "./core.js";
+import { core, sfx, go, setTyper, focusTyper, blurTyper } from "./core.js";
 import { THEMES, TAPES, MAPS, BOT_NAMES, BOT_LINES, DIFFS } from "./horrorData.js";
-import { store, bumpStat, equippedSkin } from "./progress.js";
+import { store, bumpStat, equippedSkin, skinFx, fxSummary, SKINS } from "./progress.js";
 import { initArt, themeTex, themeBg, SPR, getHumanSheet, getFpsSprites, beamCanvas, HF, EF, HUMAN_FW, HUMAN_FH, ENT_FW, ENT_FH, mix, shade } from "./horrorArt.js";
 import { NET } from "./horrorNet.js";
+import { account } from "./account.js";
 import { drawSlider, makeSlider, sliderHit, sliderValue } from "./horrorUi.js";
 
-const COLS = 320, SLICE = W / COLS;
+const COLS = 160, SLICE = W / COLS;
 const PITCH_MAX = 15 * Math.PI / 180;
 export const BTN = {
   pause: { x: 18, y: 16, w: 56, h: 48 },
+  admin: { x: 82, y: 16, w: 92, h: 48 },
+  ping: { x: 688, y: 452, w: 150, h: 84 },
   pulse: { x: 688, y: 548, w: 150, h: 78 },
   run: { x: 852, y: 548, w: 150, h: 78 },
   crouch: { x: 852, y: 638, w: 150, h: 66 },
@@ -128,12 +131,22 @@ export const gameScene = {
     this.runToggle = false; this.crouch = false; this.flash = true;
     this.queueInteract = false; this.reviveTarget = null; this.reviveProg = 0;
     this.stick = { id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
+    this.crouchK = 0;
     this.look = { id: null, lx: 0, ly: 0 };
     this.keys = new Set();
     this.toasts = [];
     this.time = 0; this.bobT = 0; this.bobPhase = 0; this.scareT = 0; this.invulnT = 0;
     this.sendT = 0; this.survT = 0; this.statT = 0;
     this.fovEff = store.fov * Math.PI / 180;
+    this.fx = this.computeFx();
+    this.crouchK = 0;
+    this.adminOpen = false; this.adminTab = "eventos"; this.adminTarget = account.nick || ""; this.adminMsg = ""; this.adminBusy = false;
+    this.adminPowers = new Set(); this.adminLog = []; this.adminScale = 1; this.adminPassive = false; this.adminEntityFast = false;
+    this.adminBloodT = 0; this.adminFogT = 0; this.adminStormT = 0; this.adminRainT = 0; this.adminDoubleT = 0; this.adminRainTick = 0;
+    this.entityClones = [];
+    this.extraMode = p.extra || store.extraMode || "normal";
+    this.endless = false; this.noExit = false; this.surviveLeft = 0; this.chaosMode = false;
+    this.pingOpen = false; this.magnet = false;
     this.pitch = 0; this.pitchTarget = 0; this.camYaw = 0; this.yawVel = 0; this.pitchVel = 0;
     this.pulseHold = false; this.pulseHoldId = null; this.pulseCharge = 0; this.pulseCd = 0; this.pulseFired = false; this.pulseFlash = 0;
     this.lookAccum = 0; this.silhouette = null; this.heartT = 0;
@@ -145,9 +158,44 @@ export const gameScene = {
     this.bindKeys();
     this.bindNet();
     this.setupFloor(p.seed ?? ((Math.random() * 1e9) | 0), p.floor || 1, false);
+    if (this.extraMode === "andar13") {
+      this.endless = true;
+      this.setupFloor(p.seed ?? ((Math.random() * 1e9) | 0), 6, false);
+      this.toast("ANDAR 13 INFINITO: sem amanhecer. O elevador sobe para o mesmo lugar.");
+    } else if (this.extraMode === "sem_saida") {
+      this.noExit = true; this.surviveLeft = 180;
+      this.toast("SEM SAIDA: sobreviva 3 minutos. O elevador nao abre.");
+    } else if (this.extraMode === "abuso") {
+      this.chaosMode = true; this.eventT = 2;
+      this.toast("ABUSO / CAOS: eventos acelerados e o porteiro nao perdoa.");
+    }
+    this.applyConsumables();
     if (this.online && NET.isHost) this.toast("Voce e o host. Boa cacada... para ele.");
     else if (this.online) this.toast("Online. Siga o grupo e nao fique sozinho.");
     else this.toast("Offline. Os bots vao com voce.");
+  },
+  applyConsumables() {
+    const me = this.me; if (!me) return;
+    const used = [];
+    if (store.items.shield > 0) { store.items.shield--; this.invulnT = Math.max(this.invulnT || 0, 10); used.push("escudo 10s"); }
+    if (store.items.battery > 0 && me.battery < 100) { store.items.battery--; me.battery = 100; used.push("pilha"); }
+    if (store.items.pill > 0 && me.sanity < 100) { store.items.pill--; me.sanity = 100; used.push("calmante"); }
+    if (store.items.key > 0) { store.items.key--; this.installed = Math.min(this.need, this.installed + 1); used.push("chave (+1 peca)"); }
+    if (store.items.magnet > 0) { store.items.magnet--; this.magnet = true; used.push("ima"); }
+    if (used.length) { store.write(); this.toast("Itens usados: " + used.join(", ")); }
+  },
+  computeFx() {
+    const p = skinFx("personagem", store.equipped.personagem);
+    const l = skinFx("lanterna", store.equipped.lanterna);
+    const g = skinFx("luvas", store.equipped.luvas);
+    const pick = (k) => (p[k] ?? 1) * (l[k] ?? 1) * (g[k] ?? 1);
+    return {
+      speed: pick("speed"), battery: pick("battery"), sanity: pick("sanity"), stamina: pick("stamina"),
+      revive: pick("revive"), pulseCost: Math.max(10, Math.round(30 * pick("pulseCost"))),
+      pulseTime: Math.max(0.55, 1 * (p.pulseTime ?? 1) * (l.pulseTime ?? 1) * (g.pulseTime ?? 1)),
+      catch: pick("catch"), stun: (p.stun || 0) + (l.stun || 0) + (g.stun || 0),
+      blackout: !!(p.blackout || l.blackout || g.blackout),
+    };
   },
   leave() {
     this.stopAmbient(); this.unbindKeys();
@@ -177,7 +225,7 @@ export const gameScene = {
       if (e.code === "KeyF") this.toggleFlash();
       if (e.code === "KeyE") this.queueInteract = true;
       if (e.code === "KeyQ" && this.phase === "play" && !this.paused) this.beginPulseHold("key");
-      if (e.code === "Escape") { if (this.tapeView) this.tapeView = null; else if (this.phase === "play") this.paused = !this.paused; }
+      if (e.code === "Escape") { if (this.adminOpen) this.closeAdmin(); else if (this.tapeView) this.tapeView = null; else if (this.phase === "play") this.paused = !this.paused; }
     };
     this._ku = (e) => {
       this.keys.delete(e.code);
@@ -203,9 +251,10 @@ export const gameScene = {
   makePlayer(id, name, colorIdx, opts = {}) {
     return {
       id, name, colorIdx, x: 0, y: 0, a: -Math.PI / 2, tx: 0, ty: 0, ta: -Math.PI / 2,
-      down: false, hidden: false, carrying: [], isBot: !!opts.bot, isLocal: !!opts.local,
+      down: false, hidden: false, carrying: [], isBot: !!opts.bot, isLocal: !!opts.local, flash: true, sprinting: false,
       sanity: 100, battery: 100, stamina: 100, path: [], repathT: Math.random() * 0.4,
-      speedFac: 0.92 + Math.random() * 0.14, animT: Math.random() * 2, moving: false, riseT: 0, fearT: 0, targetItemId: null, sprinting: false,
+      speedFac: 0.92 + Math.random() * 0.14, animT: Math.random() * 2, moving: false, riseT: 0, fearT: 0, targetItemId: null,
+      reviveTargetId: null, reviveProg: 0, reviveCd: 0,
     };
   },
   setupFloor(seed, floorNum, keep) {
@@ -283,6 +332,7 @@ export const gameScene = {
       stunT: 0, immuneT: 0, comboWindow: 0, hiddenT: 0, attackT: 0, animT: 0, moving: false, pendingTeleport: false, a: 0,
     };
     this.takenIds = new Set();
+    this.entityClones = [];
 
     // jogadores
     const prevLocal = this.players && this.players.find((p) => p.isLocal);
@@ -313,7 +363,7 @@ export const gameScene = {
       let px = spawn.x + o[0], py = spawn.y + o[1];
       if (this.solid(px, py)) { px = spawn.x; py = spawn.y; }
       p.x = p.tx = px; p.y = p.ty = py; p.a = p.ta = faceA;
-      p.carrying = []; p.down = false; p.hidden = false; p.riseT = 0; p.fearT = 0; p.path = []; p.targetItemId = null; p.moving = false;
+      p.carrying = []; p.down = false; p.hidden = false; p.riseT = 0; p.fearT = 0; p.reviveTargetId = null; p.reviveProg = 0; p.reviveCd = 0; p.flash = true; p.path = []; p.targetItemId = null; p.moving = false;
     });
     this.phase = "play"; this.paused = false; this.crouch = false; this.reviveTarget = null; this.reviveProg = 0;
     this.hiding = false; this.hiddenTile = null; this.tapeView = null;
@@ -332,6 +382,15 @@ export const gameScene = {
   },
   nextFloor() {
     if (this.online && !this.authority) { NET.sendTo("host", { t: "act", kind: "exit" }); return; }
+    if (this.endless) {
+      this.floorClearedStats();
+      const nseed = (Math.random() * 1e9) | 0;
+      if (this.online && this.authority) NET.sendAll({ t: "floor", seed: nseed, floor: 6 });
+      this.setupFloor(nseed, 6, true);
+      this.toast("O 13 se repete. Ninguem sai do andar 13.");
+      return;
+    }
+    if (this.noExit) { this.toast("Sem saida: sobreviva."); return; }
     if (this.floor >= 6) { this.floorClearedStats(); this.winGame(); return; }
     this.floorClearedStats();
     const nf = this.floor + 1;
@@ -342,7 +401,9 @@ export const gameScene = {
   winGame() {
     if (this.phase === "won") return;
     this.phase = "won"; this.paused = false;
-    store.wins = (store.wins || 0) + 1; store.best = Math.max(store.best || 0, 6); store.write();
+    store.wins = (store.wins || 0) + 1; store.best = Math.max(store.best || 0, 6);
+    if (this.adminDoubleT > 0) { store.coupons += 300; this.toast("Admin: cupons em dobro (+300)."); }
+    store.write();
     bumpStat("dawns", 1); bumpStat("floor13", 1);
     sfx.ok();
     if (this.online && this.authority) NET.sendAll({ t: "event", kind: "won" });
@@ -365,6 +426,7 @@ export const gameScene = {
     if (!this.online) return;
     this._netHandler = (d) => {
       if (!d) return;
+      if (d.t === "admin") { if (this.authority && account.isAdmin()) this.adminApply(d.cmd, d.arg, "remoto"); return; }
       if (d.t === "event") { this.onGameEvent(d); return; }
       if (d.t === "floor") {
         const prev = this.floor;
@@ -382,6 +444,7 @@ export const gameScene = {
           this.entity.stunT = d.entity.stunT || 0; this.entity.immuneT = d.entity.immuneT || 0;
           this.entity.comboWindow = d.entity.comboWindow || 0; this.entity.hiddenT = d.entity.hiddenT || 0;
           this.entity.attackT = d.entity.attackT || 0; this.entity.targetId = d.entity.targetId || null;
+          this.entity.deadT = d.entity.deadT || 0;
         }
         if (d.blackout != null) this.blackoutT = d.blackout;
         for (const sp of (d.players || [])) {
@@ -393,8 +456,10 @@ export const gameScene = {
           if (p && !p.isLocal) {
             p.tx = sp.x; p.ty = sp.y; p.ta = sp.a; p.down = !!sp.down; p.hidden = !!sp.hidden;
             p.carrying = sp.carrying || []; p.name = sp.name || p.name; p.colorIdx = sp.colorIdx || p.colorIdx;
+            if (sp.flash != null) p.flash = !!sp.flash;
+            p.reviveTargetId = sp.reviveTargetId || null; p.reviveProg = sp.reviveProg || 0;
             if (p.down) p._wasDown = true;
-            else if (p._wasDown) { p._wasDown = false; p.riseT = 0.6; }
+            else if (p._wasDown) { p._wasDown = false; p.riseT = sp.riseT || 1.1; }
           }
         }
         return;
@@ -402,7 +467,7 @@ export const gameScene = {
       if (!this.authority) return;
       const from = d.from, gp = this.players.find((p) => p.id === from);
       if (d.t === "pos" && gp && from !== NET.myId) {
-        gp.tx = d.x; gp.ty = d.y; gp.ta = d.a; gp.carrying = d.carrying || gp.carrying; gp.hidden = !!d.hidden; gp.sprinting = !!d.sprinting;
+        gp.tx = d.x; gp.ty = d.y; gp.ta = d.a; gp.carrying = d.carrying || gp.carrying; gp.hidden = !!d.hidden; gp.sprinting = !!d.sprinting; gp.flash = d.flash !== false;
         if (this.theme.rule === "creak" && d.sprinting && !gp.hidden && this.entity && this.entity.stunT <= 0 && !this.entity.hiddenT) this.entity.targetId = gp.id;
       }
       if (d.t === "act") this.hostAct(from, d);
@@ -431,9 +496,12 @@ export const gameScene = {
       }
     } else if (d.kind === "exit") {
       if (this.installed >= this.need && Math.hypot(this.elevator.x - p.x, this.elevator.y - p.y) < 2.5) this.nextFloor();
+    } else if (d.kind === "ping") {
+      NET.sendAll({ t: "event", kind: "ping", name: p.name, label: String(d.label || "?").slice(0, 16) });
+      this.toast(p.name + " marcou: " + d.label);
     } else if (d.kind === "revive") {
       const t = this.players.find((q) => q.id === d.targetId);
-      if (t && t.down && Math.hypot(t.x - p.x, t.y - p.y) < 2.5) { t.down = false; t.riseT = 0.6; }
+      if (t && t.down && Math.hypot(t.x - p.x, t.y - p.y) < 2.5) { t.down = false; t.riseT = 1.1; }
     } else if (d.kind === "shout") {
       if (this.entity) { this.entity.targetId = fromId; this.entity.repathT = 0; }
     } else if (d.kind === "pulse") {
@@ -446,15 +514,15 @@ export const gameScene = {
   },
   sendPos() {
     this.me.sprinting = !!this.me.sprinting;
-    const obj = { t: "pos", x: this.me.x, y: this.me.y, a: this.me.a, carrying: this.me.carrying.slice(), hidden: !!this.me.hidden, sprinting: !!this.me.sprinting };
+    const obj = { t: "pos", x: this.me.x, y: this.me.y, a: this.me.a, carrying: this.me.carrying.slice(), hidden: !!this.me.hidden, sprinting: !!this.me.sprinting, flash: this.flash !== false, riseT: this.me.riseT || 0 };
     if (this.authority) NET.sendAll(obj); else NET.sendTo("host", obj);
   },
   broadcastState() {
     if (!this.online || !this.authority) return;
     NET.sendAll({
       t: "state",
-      players: this.players.filter((p) => p.id !== NET.myId).map((p) => ({ id: p.id, name: p.name, colorIdx: p.colorIdx, bot: p.isBot, x: p.x, y: p.y, a: p.a, down: p.down, hidden: p.hidden, carrying: p.carrying })),
-      entity: { x: this.entity.x, y: this.entity.y, stunT: this.entity.stunT, immuneT: this.entity.immuneT, comboWindow: this.entity.comboWindow, hiddenT: this.entity.hiddenT, attackT: this.entity.attackT, targetId: this.entity.targetId },
+      players: this.players.filter((p) => p.id !== NET.myId).map((p) => ({ id: p.id, name: p.name, colorIdx: p.colorIdx, bot: p.isBot, x: p.x, y: p.y, a: p.a, down: p.down, hidden: p.hidden, carrying: p.carrying, flash: p.flash !== false, riseT: p.riseT || 0, reviveTargetId: p.reviveTargetId || null, reviveProg: p.reviveProg || 0 })),
+      entity: { x: this.entity.x, y: this.entity.y, stunT: this.entity.stunT, immuneT: this.entity.immuneT, comboWindow: this.entity.comboWindow, hiddenT: this.entity.hiddenT, attackT: this.entity.attackT, targetId: this.entity.targetId, deadT: this.entity.deadT || 0 },
       taken: this.items.filter((i) => i.taken).map((i) => i.id),
       installed: this.installed,
       blackout: this.blackoutT,
@@ -471,7 +539,7 @@ export const gameScene = {
   },
   canPulseNow() {
     const me = this.me, e = this.entity;
-    return !!me && !me.down && !this.hiding && me.battery >= 30 && !this.pulseBlockReason();
+    return !!me && !me.down && !this.hiding && me.battery >= (this.fx ? this.fx.pulseCost : 30) && !this.pulseBlockReason();
   },
   beginPulseHold(id) {
     if (this.phase !== "play" || this.paused || this.tapeView || this.hiding) return;
@@ -479,7 +547,8 @@ export const gameScene = {
     if (this.pulseHold || this.pulseHoldId !== null) return;
     const why = this.pulseBlockReason();
     if (why) { this.toast(why); return; }
-    if (me.battery < 30) { this.toast("Bateria insuficiente para o PULSO (precisa 30%)."); return; }
+    const cost = this.fx ? this.fx.pulseCost : 30;
+    if (me.battery < cost) { this.toast("Bateria insuficiente para o PULSO (precisa " + cost + "%)."); return; }
     this.pulseHold = true; this.pulseHoldId = id; this.pulseCharge = 0; this.pulseFired = false;
   },
   firePulse() {
@@ -488,10 +557,11 @@ export const gameScene = {
     if (!me || !e) return;
     const why = this.pulseBlockReason();
     if (why) { this.toast(why); return; }
-    if (me.battery < 30) { this.toast("Bateria insuficiente."); return; }
-    me.battery = Math.max(0, me.battery - 30);
+    const cost = this.fx ? this.fx.pulseCost : 30;
+    if (me.battery < cost) { this.toast("Bateria insuficiente."); return; }
+    me.battery = Math.max(0, me.battery - cost);
     this.pulseFlash = 1; playPulse();
-    const bonus = equippedSkin("lanterna").stun || 0;
+    const bonus = this.fx ? this.fx.stun : (equippedSkin("lanterna").stun || 0);
     if (this.online && !this.authority) {
       const combo = e.comboWindow > 0;
       const dur = (combo ? 6 : 4) + bonus;
@@ -555,6 +625,12 @@ export const gameScene = {
   findInteract() {
     const me = this.me; if (!me || me.down) return null;
     if (me.hidden) return { kind: "unhide", label: "SAIR DO ARMARIO" };
+    // elevador tem prioridade quando da para sair/instalar
+    const de = Math.hypot(this.elevator.x - me.x, this.elevator.y - me.y);
+    if (de < 2.2) {
+      if (this.installed >= this.need) return { kind: "exit", label: this.noExit ? "SOBREVIVER (SEM SAIDA)" : this.endless ? "SUBIR DE NOVO" : this.floor >= 6 ? "SAIR PARA O AMANHECER" : "ENTRAR NO ELEVADOR" };
+      if (me.carrying.some((c) => this.objNames.includes(c))) return { kind: "install", label: "INSTALAR " + this.theme.obj.label };
+    }
     let best = null, bd = 1.6;
     for (const it of this.items) {
       if (it.taken) continue;
@@ -563,22 +639,18 @@ export const gameScene = {
         bd = d;
         const pick = this.theme.obj.pickup || "PEGAR";
         const label = it.type === "part" || it.type === "fuse" || it.type === "lever" ? pick + " " + it.name.toUpperCase() : it.type === "battery" ? "PEGAR PILHA" : it.type === "pill" ? "PEGAR CALMANTE" : "PEGAR FITA VHS";
-        best = { kind: "item", obj: it, label };
+        best = { kind: "item", obj: it, label, d };
       }
     }
     for (const p of this.players) {
       if (p === me || !p.down) continue;
       const d = Math.hypot(p.x - me.x, p.y - me.y);
-      if (d < bd) { bd = d; best = { kind: "revive", obj: p, label: "REVIVER " + p.name.toUpperCase() }; }
+      if (d < bd) { bd = d; best = { kind: "revive", obj: p, label: "REVIVER " + p.name.toUpperCase(), d }; }
     }
-    const de = Math.hypot(this.elevator.x - me.x, this.elevator.y - me.y);
-    if (de < 2.2) {
-      if (this.installed >= this.need) { if (!best) best = { kind: "exit", label: this.floor >= 6 ? "SAIR PARA O AMANHECER" : "ENTRAR NO ELEVADOR" }; }
-      else if (me.carrying.some((c) => this.objNames.includes(c))) best = { kind: "install", label: "INSTALAR " + this.theme.obj.label };
-    }
-    if (!best) {
-      const w = this.findNearestWardrobe();
-      if (w) best = { kind: "hide", label: "ESCONDER NO ARMARIO" };
+    const w = this.findNearestWardrobe();
+    if (w) {
+      const wd = Math.hypot(w.x - me.x, w.y - me.y);
+      if (!best || wd < best.d) best = { kind: "hide", label: "ESCONDER NO ARMARIO", d: wd };
     }
     return best;
   },
@@ -621,6 +693,7 @@ export const gameScene = {
       this.toast(this.theme.obj.label + " instaladas: " + this.installed + "/" + this.need);
       sfx.snap();
     } else if (f.kind === "exit") {
+      if (this.noExit) { this.toast("O elevador nao abre. Aguente ate o fim."); sfx.error(); return; }
       if (this.online && !this.authority) NET.sendTo("host", { t: "act", kind: "exit" });
       else this.nextFloor();
     } else if (f.kind === "revive") {
@@ -629,7 +702,7 @@ export const gameScene = {
       me.hidden = true; this.hiding = true; this.crouch = true; this.reviveTarget = null;
       this.toast("Voce se escondeu no armario. Respire baixo."); sfx.door();
     } else if (f.kind === "unhide") {
-      me.hidden = false; this.hiding = false;
+      me.hidden = false; this.hiding = false; this.crouch = false;
       this.toast("Voce saiu do armario."); sfx.door();
     }
   },
@@ -658,6 +731,7 @@ export const gameScene = {
     }
   },
   onGameEvent(d) {
+    if (d.kind === "ping") { this.toast((d.name || "Alguem") + " marcou: " + (d.label || "?")); sfx.ding(); return; }
     if (d.kind === "won" && this.phase !== "won") {
       this.phase = "won"; this.paused = false;
       store.wins = (store.wins || 0) + 1; store.best = Math.max(store.best || 0, 6); store.write();
@@ -700,6 +774,7 @@ export const gameScene = {
     }
   },
   updateEvents(dt) {
+    if (this.chaosMode) this.eventT = Math.min(this.eventT, 3.2);
     this.eventT -= dt; this.ruleT -= dt;
     if (this.blackoutT > 0) this.blackoutT = Math.max(0, this.blackoutT - dt);
     if (this.musicOn) { this.musicT -= dt; if (this.musicT <= 0) { this.musicOn = false; this.toast("A valsa para. O silencio e pior."); } }
@@ -726,21 +801,36 @@ export const gameScene = {
   updateBots(dt) {
     const e = this.entity;
     for (const b of this.players) {
-      if (!b.isBot || b.down) { if (b.isBot) b.moving = false; continue; }
-      for (const mate of this.players) {
-        if (mate === b || !mate.down || !mate.isBot) continue;
-        const dM = Math.hypot(mate.x - b.x, mate.y - b.y);
-        const safe = Math.hypot(e.x - b.x, e.y - b.y) > 4 || e.stunT > 0;
-        if (dM < 1.6 && safe) {
-          mate.down = false; mate.riseT = 0.6;
-          this.toast(b.name + " levantou " + mate.name);
-          sfx.ok();
-        }
+      if (!b.isBot || b.down) {
+        if (b.isBot) { b.moving = false; if (b.reviveTargetId) { b.reviveTargetId = null; b.reviveProg = 0; } }
+        continue;
       }
+      if (b.reviveCd > 0) b.reviveCd = Math.max(0, b.reviveCd - dt);
       b.repathT -= dt;
       const nearE = Math.hypot(e.x - b.x, e.y - b.y);
-      const eThreat = e.stunT <= 0 && e.hiddenT <= 0;
+      const eThreat = e.stunT <= 0 && e.hiddenT <= 0 && !(e.deadT > 0);
       b.fearT = eThreat && nearE < 4.2 ? 0.3 : 0;
+      const eDist = Math.hypot(e.x - b.x, e.y - b.y);
+      const safe = !eThreat || eDist > 3.4;
+      // canalizando revive: ~2,2s, interrompe se o porteiro chegar ou o alvo sumir
+      if (b.reviveTargetId) {
+        const mate = this.players.find((q) => q.id === b.reviveTargetId);
+        const dM = mate ? Math.hypot(mate.x - b.x, mate.y - b.y) : 99;
+        if (!mate || !mate.down || dM > 1.9 || !safe) {
+          b.reviveTargetId = null; b.reviveProg = 0; b.reviveCd = 1.2; b.path = [];
+        } else {
+          b.moving = false; b.a = Math.atan2(mate.y - b.y, mate.x - b.x); b.ta = b.a;
+          b.tx = b.x; b.ty = b.y;
+          b.reviveProg += dt / 2.2;
+          if (b.reviveProg >= 1) {
+            mate.down = false; mate.riseT = 1.1;
+            b.reviveTargetId = null; b.reviveProg = 0; b.reviveCd = 3;
+            this.toast(b.name + " levantou " + mate.name + " (canalizou 2,2s)");
+            sfx.ok();
+          }
+          continue;
+        }
+      }
       let vx = 0, vy = 0;
       const sp = 2.05 * b.speedFac;
       if (nearE < 3.8 && eThreat) {
@@ -760,21 +850,37 @@ export const gameScene = {
         }
         vx = Math.cos(ba) * 3.15; vy = Math.sin(ba) * 3.15; b.path = []; b.repathT = Math.max(b.repathT, 0.22);
       } else {
+        // se ja esta perto de um caido seguro, comeca a canalizar
+        if (!b.reviveTargetId && b.reviveCd <= 0 && safe) {
+          let mate = null, md = 1.75;
+          for (const m of this.players) {
+            if (m === b || !m.down) continue;
+            const dM = Math.hypot(m.x - b.x, m.y - b.y);
+            if (dM < md && !this.players.some((q) => q !== b && !q.down && q.reviveTargetId === m.id)) { md = dM; mate = m; }
+          }
+          if (mate) {
+            b.reviveTargetId = mate.id; b.reviveProg = 0; b.moving = false; b.path = [];
+            b.a = Math.atan2(mate.y - b.y, mate.x - b.x); b.ta = b.a; b.tx = b.x; b.ty = b.y;
+            b.animT = (b.animT || 0) + dt;
+            continue;
+          }
+        }
         if (b.repathT <= 0) {
           b.repathT = 0.45;
           let target = null;
           const carrying = b.carrying.filter((c) => this.objNames.includes(c)).length;
           if (carrying > 0 || this.installed >= this.need) target = { x: Math.floor(this.elevator.x), y: Math.floor(this.elevator.y) };
           else {
-            // tenta reviver um bot caido se o porteiro nao estiver por perto
+            // tenta reviver um caido se o porteiro nao estiver por perto
             let mate = null, md = 1e9;
             for (const m of this.players) {
-              if (m === b || !m.isBot || !m.down) continue;
+              if (m === b || !m.down) continue;
+              if (this.players.some((q) => q !== b && !q.down && q.reviveTargetId === m.id)) continue;
               const dM = Math.hypot(m.x - b.x, m.y - b.y);
               const eD = Math.hypot(m.x - e.x, m.y - e.y);
               if (eD > 3.4 && dM < md) { md = dM; mate = m; }
             }
-            if (mate && md < 10) target = { x: Math.floor(mate.x), y: Math.floor(mate.y) };
+            if (mate && md < 12) target = { x: Math.floor(mate.x), y: Math.floor(mate.y) };
             else {
               let bd = 1e9;
               const myIdx = this.players.indexOf(b) - 1;
@@ -833,6 +939,8 @@ export const gameScene = {
   // -------- porteiro --------
   updateEntity(dt) {
     const e = this.entity; if (!e) return;
+    if (e.deadT > 0) { e.deadT = Math.max(0, e.deadT - dt); e.moving = false; return; }
+    if (this.adminPassive) { e.moving = false; e.attackT = Math.max(0, e.attackT - dt); return; }
     e.catchCd = Math.max(0, e.catchCd - dt);
     e.repathT -= dt;
     e.attackT = Math.max(0, e.attackT - dt);
@@ -862,8 +970,11 @@ export const gameScene = {
       }
       return;
     }
-    let target = this.players.find((p) => p.id === e.targetId && !p.down && !p.hidden);
+    const invisMe = this.adminPowers && this.adminPowers.has("invis");
+    const huntable = (p) => p && !p.down && !p.hidden && !(invisMe && p.isLocal);
+    let target = this.players.find((p) => p.id === e.targetId && huntable(p));
     if (!target) target = this.nearestPlayerTo(e.x, e.y);
+    if (!huntable(target)) target = this.players.find((p) => huntable(p)) || null;
     if (!target) { e.moving = false; return; }
     e.targetId = target.id;
     const d = Math.hypot(target.x - e.x, target.y - e.y);
@@ -876,6 +987,9 @@ export const gameScene = {
     const pt = e.path && e.path[0];
     let vx = 0, vy = 0;
     let speed = (1.5 + this.floor * 0.14) * this.diff.speed * (d < 6 ? 1.22 : 1);
+    if (this.adminEntityFast) speed *= 1.6;
+    if (this.adminBloodT > 0) speed *= 1.18;
+    if (this.chaosMode) speed *= 1.15;
     if (this.musicOn) speed *= 1.32;
     if (this.theme.rule === "nightmare") speed *= 1.15;
     if (pt) {
@@ -891,9 +1005,10 @@ export const gameScene = {
       let victim = null, vd = 0.84;
       for (const p of this.players) {
         if (p.down || p.hidden) continue;
-        if (p.isLocal && this.invulnT > 0) continue;
+        if (p.isLocal && (this.invulnT > 0 || invisMe)) continue;
+        const thr = 0.84 * (p.isLocal && this.fx ? this.fx.catch : 1);
         const dd = Math.hypot(p.x - e.x, p.y - e.y);
-        if (dd < vd) { vd = dd; victim = p; }
+        if (dd < thr && dd < vd) { vd = dd; victim = p; }
       }
       if (victim) this.catchPlayer(victim);
     }
@@ -925,10 +1040,11 @@ export const gameScene = {
       if (Math.abs(this.lookAccum) < 0.02) this.lookAccum = 0;
     }
     this.pitch += (this.pitchTarget - this.pitch) * clamp(dt * 12, 0, 1);
+    this.crouchK += ((this.crouch && !this.hiding ? 1 : 0) - this.crouchK) * clamp(dt * 8, 0, 1);
     // PULSO segurando
     if (this.pulseHold && !this.pulseFired) {
-      if (me.battery < 30) { this.pulseHold = false; this.pulseHoldId = null; this.pulseCharge = 0; }
-      else { this.pulseCharge += dt; if (this.pulseCharge >= 1) this.firePulse(); }
+      if (me.battery < (this.fx ? this.fx.pulseCost : 30)) { this.pulseHold = false; this.pulseHoldId = null; this.pulseCharge = 0; }
+      else { this.pulseCharge += dt; if (this.pulseCharge >= (this.fx ? this.fx.pulseTime : 1)) this.firePulse(); }
     }
     // entrada: teclado + stick
     let mx = 0, my = 0;
@@ -941,10 +1057,14 @@ export const gameScene = {
     }
     const mag = Math.hypot(mx, my);
     if (mag > 1) { mx /= mag; my /= mag; }
+    me.moving = mag > 0.1 && !me.down && !this.hiding;
     const sprintKey = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
     const sprinting = !this.hiding && (this.runToggle || sprintKey) && mag > 0.1 && me.stamina > 1 && !this.crouch;
-    let speed = this.crouch ? 1.15 : sprinting ? 3.55 : 2.2;
-    if (sprinting) me.stamina = Math.max(0, me.stamina - dt * 26);
+    const fx = this.fx || { speed: 1, stamina: 1, battery: 1, sanity: 1, revive: 1, catch: 1, pulseCost: 30, pulseTime: 1, stun: 0 };
+    let speed = (this.crouch ? 1.15 : sprinting ? 3.55 : 2.2) * fx.speed;
+    const AP = this.adminPowers || new Set();
+    if (AP.has("speed")) speed *= 5;
+    if (sprinting) me.stamina = Math.max(0, me.stamina - dt * 26 * fx.stamina);
     else me.stamina = Math.min(100, me.stamina + dt * 15);
     me.sprinting = sprinting;
     const ca = Math.cos(me.a), sa = Math.sin(me.a);
@@ -957,17 +1077,18 @@ export const gameScene = {
       const d = t ? Math.hypot(t.x - me.x, t.y - me.y) : 99;
       if (!t || !t.down || d > 1.9 || mag > 0.35 || this.hiding) { this.reviveTarget = null; this.reviveProg = 0; }
       else {
-        this.reviveProg += dt / 1.1;
+        this.reviveProg += dt / (1.6 * fx.revive);
         if (this.reviveProg >= 1) {
-          if (this.online && !this.authority) { NET.sendTo("host", { t: "act", kind: "revive", targetId: t.id }); t.down = false; t.riseT = 0.6; }
-          else { t.down = false; t.riseT = 0.6; }
+          if (this.online && !this.authority) { NET.sendTo("host", { t: "act", kind: "revive", targetId: t.id }); t.down = false; t.riseT = 1.1; }
+          else { t.down = false; t.riseT = 1.1; }
           this.toast(t.name + " voltou!");
           this.reviveTarget = null; this.reviveProg = 0; sfx.ok();
         }
       }
     }
     if (!me.down && !this.hiding) {
-      this.moveActor(me, wx, wy, dt);
+      if (AP.has("noclip")) { me.x = clamp(me.x + wx * dt, 0.3, this.grid[0].length - 0.3); me.y = clamp(me.y + wy * dt, 0.3, this.grid.length - 0.3); }
+      else this.moveActor(me, wx, wy, dt);
       this.bobT += dt * (mag > 0.1 ? (sprinting ? 11 : 7) : 0);
       if (mag > 0.1) this.bobPhase += dt * (sprinting ? 10 : 6.5);
     } else if (this.hiding) { this.bobPhase = 0; }
@@ -975,12 +1096,14 @@ export const gameScene = {
     const targetFov = (store.fov + (sprinting ? 9 : 0)) * Math.PI / 180;
     this.fovEff += (targetFov - this.fovEff) * clamp(dt * 6, 0, 1);
     // bateria / sanidade
-    if (this.flash && me.battery > 0) me.battery = Math.max(0, me.battery - dt * 1.15);
+    if (AP.has("infbat")) me.battery = 100;
+    else if (this.flash && me.battery > 0) me.battery = Math.max(0, me.battery - dt * 1.15 * fx.battery);
     if (me.battery <= 0) this.flash = false;
-    let drain = 0.55 * this.diff.drain * (this.crouch ? 0.55 : 1);
+    let drain = 0.55 * this.diff.drain * fx.sanity * (1 - this.crouchK * 0.45);
     if (this.flash) drain *= 0.45;
     const ed = this.entity ? Math.hypot(this.entity.x - me.x, this.entity.y - me.y) : 99;
     if (ed < 5 && this.entity.stunT <= 0) drain += (5 - ed) * 0.75;
+    if (AP.has("invincible")) { this.invulnT = Math.max(this.invulnT, 1); me.sanity = Math.max(55, me.sanity); }
     if (!this.hiding) me.sanity = Math.max(0, me.sanity - drain * dt);
     if (me.sanity <= 0 && !me.down && this.phase === "play") { this.dieRewind(); return; }
     // batimento posicional
@@ -992,8 +1115,14 @@ export const gameScene = {
     // sobrevivencia (missoes)
     this.statT -= dt;
     if (this.statT <= 0) { const add = 5; this.statT = add; bumpStat("survive", add); }
+    // poderes do admin
+    this.updateAdmin(dt);
     // eventos e regras
     this.updateEvents(dt);
+    if (this.noExit && this.phase === "play") {
+      this.surviveLeft -= dt;
+      if (this.surviveLeft <= 0) { this.floorClearedStats(); this.winGame(); return; }
+    }
     // bots e porteiro
     if (!this.online || this.authority) {
       this.updateBots(dt); this.updateEntity(dt);
@@ -1024,8 +1153,39 @@ export const gameScene = {
       }
     }
   },
+  // -------- pings radiais --------
+  PING_OPTS: ["ITEM", "PORTEIRO", "REVIVE", "VEM", "CORRE", "CUIDADO"],
+  pingPick(x, y) {
+    const cx = W / 2, cy = H / 2 - 30, d = Math.hypot(x - cx, y - cy);
+    if (d < 40) return;
+    const a = Math.atan2(y - cy, x - cx);
+    const idx = ((Math.round((a + Math.PI / 2) / (Math.PI / 3)) % 6) + 6) % 6;
+    const label = this.PING_OPTS[idx];
+    this.toast("PING: " + label);
+    if (this.online && this.authority) NET.sendAll({ t: "event", kind: "ping", name: this.me.name, label });
+    else if (this.online) NET.sendTo("host", { t: "act", kind: "ping", label });
+    sfx.ding();
+  },
+  drawPing(ctx) {
+    ctx.fillStyle = "rgba(5,3,8,.55)"; ctx.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2 - 30;
+    ctx.strokeStyle = "rgba(232,163,61,.5)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 150, 0, 7); ctx.stroke();
+    this.PING_OPTS.forEach((label, i) => {
+      const a = -Math.PI / 2 + i * Math.PI / 3;
+      const px = cx + Math.cos(a) * 150, py = cy + Math.sin(a) * 150;
+      panel(ctx, px - 58, py - 24, 116, 48, { r: 24, fill: "rgba(24,19,30,.95)", shadow: false, stroke: "rgba(232,163,61,.55)" });
+      txt(ctx, label, px, py + 6, 14, "#F7EFE1", { align: "center", weight: 800 });
+    });
+    txt(ctx, "toque numa direcao para marcar", cx, cy + 8, 14, "rgba(247,239,225,.7)", { align: "center", weight: 700 });
+  },
   // -------- controles multi-toque --------
   down(x, y, id) {
+    if (this.adminOpen) { const h = ui.pick(x, y); if (h && h.fn) h.fn({}); return; }
+    if (this.pingOpen) {
+      if (inRect(x, y, BTN.ping)) return;
+      this.pingPick(x, y); this.pingOpen = false; return;
+    }
     if (this.paused) {
       for (const s of PAUSE_SLIDERS) if (sliderHit(s, x, y)) { this.activeSlider = { id, s }; this.setSlider(s, x); return; }
       return;
@@ -1041,6 +1201,7 @@ export const gameScene = {
     if (x > 500 && this.look.id === null) { this.look.id = id; this.look.lx = x; this.look.ly = y; }
   },
   move(x, y, id) {
+    if (this.adminOpen) return;
     if (this.activeSlider && this.activeSlider.id === id) { this.setSlider(this.activeSlider.s, x); return; }
     if (this.stick.id === id) {
       let dx = (x - this.stick.sx) / 68, dy = (y - this.stick.sy) / 68;
@@ -1058,12 +1219,64 @@ export const gameScene = {
     }
   },
   up(x, y, id) {
+    if (this.adminOpen) return;
     if (this.activeSlider && this.activeSlider.id === id) { this.activeSlider = null; store.write(); return; }
     if (this.pulseHoldId === id) { this.pulseHold = false; this.pulseHoldId = null; if (!this.pulseFired) this.pulseCharge = 0; }
     if (this.stick.id === id) { this.stick.id = null; this.stick.dx = 0; this.stick.dy = 0; }
     if (this.look.id === id) this.look.id = null;
   },
   // -------- desenho do mundo --------
+  projectWorld(wx, wy, yWorld = 0) {
+    const me = this.me; if (!me) return null;
+    const dx = wx - me.x, dy = wy - me.y, dist = Math.hypot(dx, dy);
+    if (dist < 0.05) return null;
+    const diff = normA(Math.atan2(dy, dx) - me.a);
+    const fov = this._fov;
+    if (Math.abs(diff) > fov / 2 + 0.2) return null;
+    const perpD = Math.max(0.16, dist * Math.cos(diff));
+    const sx = W / 2 + (diff / fov) * W;
+    const col = clamp(Math.floor(sx / SLICE), 0, COLS - 1);
+    const sy = this._horizon + this._proj * ((this._camH ?? 0.5) - yWorld) / perpD;
+    return { sx, sy, perpD, col, dist, diff };
+  },
+  drawBotFlash(ctx, p) {
+    if (!p.flash || p.down || p.hidden) return;
+    const hand = this.projectWorld(p.x, p.y, 0.62);
+    if (!hand) return;
+    if (hand.perpD > this.zbuf[hand.col] + 1.1) return;
+    const size = clamp(this._proj * 0.95 / hand.perpD, 18, 230);
+    const flicker = 0.86 + Math.sin(core.t * 17 + (p.animT || 0) * 3) * 0.08;
+    const tx = p.x + Math.cos(p.a || 0) * 2.4, ty = p.y + Math.sin(p.a || 0) * 2.4;
+    const tip = this.projectWorld(tx, ty, 0.02);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const glow = SPR.glowWarm;
+    if (glow) {
+      ctx.globalAlpha = 0.46 * flicker;
+      ctx.drawImage(glow, hand.sx - size * 0.72, hand.sy - size * 0.72, size * 1.44, size * 1.44);
+    }
+    if (tip && tip.perpD > 0.25) {
+      ctx.globalAlpha = 0.22 * flicker;
+      const grad = ctx.createLinearGradient(hand.sx, hand.sy, tip.sx, tip.sy);
+      grad.addColorStop(0, "rgba(255,228,155,.9)"); grad.addColorStop(1, "rgba(255,214,130,0)");
+      ctx.fillStyle = grad;
+      const bx = tip.sx - hand.sx, by = tip.sy - hand.sy;
+      const len = Math.hypot(bx, by) || 1;
+      const nx = -by / len * size * 0.55, ny = bx / len * size * 0.55;
+      const fx = hand.sx + bx * 1.35, fy = hand.sy + by * 1.35;
+      ctx.beginPath();
+      ctx.moveTo(hand.sx, hand.sy);
+      ctx.lineTo(fx + nx, fy + ny);
+      ctx.lineTo(fx + bx * 0.25, fy + by * 0.25);
+      ctx.lineTo(fx - nx, fy - ny);
+      ctx.closePath(); ctx.fill();
+    }
+    // pontinho quente na mao
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = "rgba(255,240,190,.9)";
+    ctx.beginPath(); ctx.arc(hand.sx, hand.sy, clamp(size * 0.035, 1.5, 5), 0, 7); ctx.fill();
+    ctx.restore();
+  },
   drawSprite(ctx, wx, wy, img, frame, total, srcW, srcH, worldH, worldW, yLift = 0, alpha = 1, glitchX = 0) {
     if (!img) return 99;
     const me = this.me;
@@ -1080,7 +1293,7 @@ export const gameScene = {
     const sx = W / 2 + (diff / fov) * W + glitchX;
     const col = clamp(Math.floor(sx / SLICE), 0, COLS - 1);
     if (perpD > this.zbuf[col] + 0.35) return dist;
-    const y0 = this._horizon + proj * 0.5 / perpD - hPx - (proj * yLift / perpD);
+    const y0 = this._horizon + proj * (this._camH ?? 0.5) / perpD - hPx - (proj * yLift / perpD);
     ctx.save();
     if (alpha < 1) ctx.globalAlpha = alpha;
     if (total > 1) ctx.drawImage(img, frame * srcW, 0, srcW, srcH, sx - wPx / 2, y0, wPx, hPx);
@@ -1100,15 +1313,15 @@ export const gameScene = {
     const sx = W / 2 + (diff / fov) * W;
     const col = clamp(Math.floor(sx / SLICE), 0, COLS - 1);
     if (perpD > this.zbuf[col] + 0.9) return;
-    const sy = this._horizon + proj * 0.5 / perpD - proj * yWorld / perpD;
+    const sy = this._horizon + proj * (this._camH ?? 0.5) / perpD - proj * yWorld / perpD;
     txt(ctx, text, sx, sy, clamp(16 * 3 / Math.max(0.8, dist), 9, 16), color, { align: "center", weight: 800, shadow: "rgba(0,0,0,.85)", shadowY: 2 });
   },
   humanFrame(p) {
     if (p.down) return HF.DOWN;
     if (p.riseT > 0) return HF.RISE;
-    if (p.fearT > 0) return HF.FEAR + (Math.floor(core.t * 12) % 2);
-    if (p.moving) return HF.WALK + (Math.floor(core.t * 9 + (p.animT || 0) * 2) % 4);
-    return HF.IDLE + (Math.floor(core.t * 1.6 + (p.animT || 0)) % 2);
+    if (p.fearT > 0) return HF.FEAR + (Math.floor((p.animT || 0) * 14) % 2);
+    if (p.moving) return HF.WALK + (Math.floor((p.animT || 0) * 10) % 4);
+    return HF.IDLE + (Math.floor((p.animT || 0) * 1.9) % 2);
   },
   draw(ctx) {
     if (!this.grid || !this.me) return;
@@ -1117,13 +1330,22 @@ export const gameScene = {
     const bg = themeBg(this.ti);
     if (bg) ctx.drawImage(bg, 0, 0, W, H);
     else { ctx.fillStyle = "#141016"; ctx.fillRect(0, 0, W, H); }
-    const horizon = H * 0.52 + Math.sin(this.bobPhase || 0) * 3.2 + (this.pitch / PITCH_MAX) * 78;
+    const cK = this.hiding ? 1 : clamp(this.crouchK || 0, 0, 1);
+    const camH = 0.5 - 0.28 * cK;
+    const bobAmp = 3.2 * (1 - 0.72 * cK);
+    const horizon = H * 0.52 + Math.sin(this.bobPhase || 0) * bobAmp + (this.pitch / PITCH_MAX) * 78 + cK * 3;
     const fov = this.fovEff;
     const proj = (W / 2) / Math.tan(fov / 2);
-    this._fov = fov; this._proj = proj; this._horizon = horizon;
+    this._fov = fov; this._proj = proj; this._horizon = horizon; this._camH = camH;
     const texMap = themeTex(this.ti);
-    const fogRgb = T.fogRgb, fogStart = T.fog[0], fogRange = T.fog[1], fogMax = Math.min(0.97, T.fog[2] + (this.blackoutT > 0 ? 0.12 : 0));
+    const fogRgb = T.fogRgb, fogStart = T.fog[0], fogRange = T.fog[1], fogMax = Math.min(0.97, T.fog[2] + (this.blackoutT > 0 ? 0.12 : 0) + (this.adminFogT > 0 ? 0.22 : 0));
     const cols = COLS;
+    let fogPal = this._fogPal;
+    if (!fogPal || fogPal.rgb !== fogRgb) {
+      const arr = [];
+      for (let k = 0; k <= 40; k++) arr.push(`rgba(${fogRgb},${(k / 40).toFixed(3)})`);
+      fogPal = this._fogPal = { rgb: fogRgb, arr };
+    }
     for (let i = 0; i < cols; i++) {
       const camX = 2 * (i / (cols - 1)) - 1;
       const rayA = me.a + camX * fov / 2;
@@ -1145,7 +1367,8 @@ export const gameScene = {
       const perp = Math.max(0.06, euclid * Math.cos(camX * fov / 2));
       this.zbuf[i] = perp;
       const wallH = proj / perp;
-      const y0 = horizon - wallH / 2;
+      const floorY = horizon + proj * camH / perp;
+      const y0 = floorY - wallH;
       const texType = hit === 1 && side === 1 ? 6 : hit;
       const tex = texMap[texType] || texMap[1];
       if (tex) {
@@ -1158,60 +1381,87 @@ export const gameScene = {
       // sombreamento lateral + nevoa tematica
       let fog = clamp((euclid - fogStart) / fogRange, 0, fogMax);
       if (side === 1) fog = Math.min(0.97, fog + 0.11);
-      if (fog > 0.015) { ctx.fillStyle = `rgba(${fogRgb},${fog.toFixed(3)})`; ctx.fillRect(i * SLICE, y0, SLICE + 0.65, wallH); }
+      if (fog > 0.02) { ctx.fillStyle = fogPal.arr[Math.min(40, Math.round(fog * 40))]; ctx.fillRect(i * SLICE, y0, SLICE + 0.65, wallH); }
     }
     // sprites do elevador / itens
     for (const it of this.items) {
       if (it.taken) continue;
       const img = SPR.items[it.kind] || SPR.items[it.type];
       const lift = 0.14 + Math.sin(core.t * 2.8 + it.x * 1.7) * 0.04;
+      if (it.type === "tape" || it.type === "part" || it.type === "fuse" || it.type === "lever") {
+        const pr = this.projectWorld(it.x, it.y, lift + 0.2);
+        if (pr && pr.perpD < this.zbuf[pr.col] + 0.5) {
+          const g = it.type === "tape" ? SPR.glowViolet : SPR.glowWarm;
+          const gs = clamp(proj * (it.type === "tape" ? 0.85 : 0.5) / pr.perpD, 12, 130);
+          if (g) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = it.type === "tape" ? 0.55 : 0.28; ctx.drawImage(g, pr.sx - gs / 2, pr.sy - gs / 2, gs, gs); ctx.restore(); }
+        }
+      }
       this.drawSprite(ctx, it.x, it.y, img, 0, 1, 96, 96, 0.46, 0.46, lift);
     }
-    this.drawSprite(ctx, this.elevator.x, this.elevator.y, SPR.elevators[this.ti], 0, 1, 160, 220, 1.68, 1.24, 0);
+    // elevador: brilho quando todas as pecas foram instaladas
+    if (this.installed >= this.need) {
+      const ep = this.projectWorld(this.elevator.x, this.elevator.y, 0.8);
+      if (ep && ep.perpD < this.zbuf[ep.col] + 0.6 && SPR.glowWarm) {
+        const es = clamp(proj * 1.9 / ep.perpD, 30, 460);
+        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.34 + Math.sin(core.t * 4) * 0.08;
+        ctx.drawImage(SPR.glowWarm, ep.sx - es / 2, ep.sy - es / 2, es, es); ctx.restore();
+      }
+    }
+    const elevBob = (this.installed >= this.need ? Math.sin(core.t * 3.4) * 0.012 : 0);
+    this.drawSprite(ctx, this.elevator.x, this.elevator.y, SPR.elevators[this.ti], 0, 1, 160, 220, 1.68, 1.24, elevBob);
     // jogadores remotos / bots
     for (const p of this.players) {
       if (p.isLocal || p.hidden) continue;
       const sheet = SPR.humans[(p.colorIdx || 0) % SPR.humans.length];
       const fr = this.humanFrame(p);
-      const d = this.drawSprite(ctx, p.x, p.y, sheet, fr, 10, HUMAN_FW, HUMAN_FH, 1.05, 0.7, 0);
+      const riseK = p.down ? 0 : (p.riseT > 0 ? clamp(p.riseT / 1.1, 0, 1) : 0);
+      const hMul = 1 - 0.32 * riseK, wMul = 1 - 0.12 * riseK;
+      const stepBob = p.moving && !p.down ? Math.abs(Math.sin((p.animT || 0) * 8.5)) * 0.028 : 0;
+      const d = this.drawSprite(ctx, p.x, p.y, sheet, fr, 10, HUMAN_FW, HUMAN_FH, 1.05 * hMul + stepBob, 0.7 * wMul, -0.16 * riseK, 1);
       if (!p.down && d < 9) this.labelSprite(ctx, p.x, p.y, p.name, p.fearT > 0 ? "#FFD98A" : "#FFFDF8", 1.22);
       else if (p.down && d < 9) this.labelSprite(ctx, p.x, p.y, p.name + " (CAIDO)", "#E8836F", 0.9);
     }
-    // porteiro
-    const e = this.entity;
-    if (e && e.hiddenT <= 0) {
+    // barras de revive dos bots sobre os caidos
+    for (const p of this.players) {
+      if (!p.down) continue;
+      const rev = this.players.find((q) => !q.down && q.reviveTargetId === p.id);
+      if (!rev) continue;
+      const pr = this.projectWorld(p.x, p.y, 0.78);
+      if (!pr || pr.perpD > this.zbuf[pr.col] + 1) continue;
+      const bw = 96;
+      panel(ctx, pr.sx - bw / 2, pr.sy - 8, bw, 12, { r: 6, fill: "rgba(8,5,12,.82)", shadow: false, stroke: "rgba(255,255,255,.25)" });
+      ctx.fillStyle = "#8FE3FF"; rr(ctx, pr.sx - bw / 2 + 2, pr.sy - 6, (bw - 4) * clamp(rev.reviveProg || 0, 0, 1), 8, 4); ctx.fill();
+      txt(ctx, rev.name + " revive " + Math.round(clamp(rev.reviveProg || 0, 0, 1) * 100) + "%", pr.sx, pr.sy - 14, 11, "#DFF6FF", { align: "center", weight: 800, shadow: "rgba(0,0,0,.85)", shadowY: 2 });
+    }
+    // porteiro (e copias do admin)
+    const drawPorterAt = (e, isClone) => {
+      if (!e || e.hiddenT > 0 || e.deadT > 0) return;
       let fr;
       if (e.stunT > 0) fr = EF.STUN;
       else if (e.attackT > 0) fr = EF.ATTACK;
-      else if (e.moving) fr = EF.WALK + (Math.floor(core.t * 7) % 4);
-      else fr = EF.IDLE + (Math.floor(core.t * 2.4) % 2);
+      else if (e.moving) fr = EF.WALK + (Math.floor((e.animT || core.t) * 7.5) % 4);
+      else fr = EF.IDLE + (Math.floor((e.animT || core.t) * 2.4) % 2);
       const d = Math.hypot(e.x - me.x, e.y - me.y);
-      const gl = e.stunT > 0 ? 0 : (d < 4.5 ? (Math.random() - 0.5) * (4.5 - d) * 1.9 : 0);
-      const hh = fr === EF.ATTACK ? 1.9 : 1.74;
-      this.drawSprite(ctx, e.x, e.y, SPR.porter, fr, 8, ENT_FW, ENT_FH, hh, hh * 0.6, fr === EF.ATTACK ? 0.04 : 0, 1, gl);
-      if (e.stunT > 0) this.labelSprite(ctx, e.x, e.y, "ATORDADO " + Math.ceil(e.stunT) + "s", "#8FE3FF", 1.9);
-      else if (e.immuneT > 0 && d < 8) this.labelSprite(ctx, e.x, e.y, "IMUNE " + Math.ceil(e.immuneT) + "s", "rgba(143,227,255,.75)", 1.9);
-    }
+      const gl = e.stunT > 0 ? Math.sin(core.t * 37) * 2.2 : (d < 4.5 ? (Math.random() - 0.5) * (4.5 - d) * 1.9 : 0);
+      const sizeK = isClone ? 0.96 : (this.adminScale || 1);
+      const hh = (fr === EF.ATTACK ? 1.9 : 1.74) * sizeK;
+      const lunge = fr === EF.ATTACK ? 0.04 + Math.sin(core.t * 16) * 0.03 : (fr === EF.STUN ? 0 : Math.sin(core.t * 2.1) * 0.012);
+      this.drawSprite(ctx, e.x, e.y, SPR.porter, fr, 8, ENT_FW, ENT_FH, hh, hh * 0.6, lunge, isClone ? 0.86 : 1, gl);
+      if (!isClone) {
+        if (e.stunT > 0) this.labelSprite(ctx, e.x, e.y, "ATORDADO " + Math.ceil(e.stunT) + "s", "#8FE3FF", 1.9 * sizeK);
+        else if (e.immuneT > 0 && d < 8) this.labelSprite(ctx, e.x, e.y, "IMUNE " + Math.ceil(e.immuneT) + "s", "rgba(143,227,255,.75)", 1.9 * sizeK);
+      }
+    };
+    const e = this.entity;
+    drawPorterAt(e, false);
+    if (Array.isArray(this.entityClones)) for (const c of this.entityClones) drawPorterAt(c, true);
     // silhueta falsa
     if (this.silhouetteT > 0 && this.silhouette) {
       this.drawSprite(ctx, this.silhouette.x, this.silhouette.y, SPR.porter, EF.IDLE, 8, ENT_FW, ENT_FH, 1.74, 1.04, 0, clamp(this.silhouetteT * 0.7, 0, 0.6));
     }
-    // maos em 1a pessoa (antes da luz: a escuridao e o facho incidem sobre elas)
-    if (!this.hiding) {
-      const fps = getFpsSprites(equippedSkin("lanterna"), equippedSkin("luvas"));
-      const bx = Math.cos((this.bobPhase || 0) * 0.5) * 7, by = Math.sin(this.bobPhase || 0) * 6;
-      const lunge = this.scareT > 0 ? Math.sin(this.scareT * 9) * 14 : 0;
-      if (fps) {
-        ctx.save();
-        ctx.globalAlpha = 0.94;
-        ctx.drawImage(fps.left, -46 + bx * 0.7, H - 330 + by * 0.7, 340 * 0.86, 360 * 0.86);
-        ctx.drawImage(fps.right, W - 486 + bx - lunge, H - 396 + by * 0.8 + Math.abs(lunge) * 0.4, 560 * 0.86, 440 * 0.86);
-        ctx.restore();
-      }
-    }
     // iluminacao
     const flick = me.battery < 18 && Math.random() < 0.24 ? 0.42 : 1;
-    const lit = this.flash && me.battery > 0 && this.blackoutT <= 0 && !this.hiding;
+    const lit = this.flash && me.battery > 0 && (this.blackoutT <= 0 || (this.fx && this.fx.blackout)) && !this.hiding;
     const dark = lit ? SPR.darkOn : SPR.darkOff;
     if (dark) { ctx.globalAlpha = (this.hiding ? 0.98 : 0.94) * flick; ctx.drawImage(dark, 0, 0, W, H); ctx.globalAlpha = 1; }
     if (T.rule === "fog") { ctx.fillStyle = `rgba(${fogRgb},.24)`; ctx.fillRect(0, 0, W, H); }
@@ -1221,7 +1471,74 @@ export const gameScene = {
       const beam = beamCanvas(equippedSkin("lanterna").beamRgb || "255,224,160");
       if (beam) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.72 * flick; ctx.drawImage(beam, 0, 0, W, H); ctx.restore(); }
     }
-    if (this.pulseFlash > 0) { ctx.fillStyle = `rgba(150,220,255,${(this.pulseFlash * 0.42).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    // poeira suspensa no ar
+    if (!this.hiding) {
+      for (let i = 0; i < 22; i++) {
+        const px = ((i * 127.3 + core.t * (5 + (i % 5) * 2.6)) % (W + 60)) - 30;
+        const py = ((i * 73.1 + Math.sin(core.t * 0.4 + i) * 28 + core.t * (3 + (i % 3) * 2.2)) % (H + 40)) - 20;
+        ctx.globalAlpha = 0.05 + 0.07 * Math.abs(Math.sin(core.t * 0.7 + i * 1.7));
+        ctx.fillStyle = i % 3 ? "#F2D9A8" : "#CFE4F2";
+        ctx.fillRect(px, py, 2.2, 2.2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // maos em 1a pessoa (depois da escuridao e do facho: sempre visiveis)
+    if (!this.hiding && this.phase === "play" && !me.down) {
+      const fps = getFpsSprites(equippedSkin("lanterna"), equippedSkin("luvas"));
+      if (fps) {
+        const cK = this.crouchK || 0;
+        const movingNow = !!me.moving || (this.stick.id !== null && Math.hypot(this.stick.dx, this.stick.dy) > 0.1) || (this.keys && (this.keys.has("KeyW") || this.keys.has("KeyS") || this.keys.has("KeyA") || this.keys.has("KeyD")));
+        const walking = movingNow ? 1 : 0;
+        const fear = (Math.hypot((e ? e.x : 99) - me.x, (e ? e.y : 99) - me.y) < 4.4 || me.sanity < 25 || this.scareT > 0) ? 1 : 0;
+        const bobX = Math.cos((this.bobPhase || 0) * 0.5) * 8 * walking;
+        const bobY = Math.sin((this.bobPhase || 0)) * 7 * walking;
+        const shX = fear ? Math.sin(core.t * 31) * 2.4 : 0, shY = fear ? Math.cos(core.t * 27) * 2.4 : 0;
+        const lunge = this.pulseFlash > 0 ? Math.sin(this.pulseFlash * Math.PI) * 28 : (this.scareT > 0 ? Math.sin(this.scareT * 9) * 12 : 0);
+        const charge = this.pulseHold ? Math.sin(clamp(this.pulseCharge / (this.fx ? this.fx.pulseTime : 1), 0, 1) * Math.PI) * 12 : 0;
+        const dropL = 115 * cK, dropR = 128 * cK, inL = 36 * cK, inR = 58 * cK;
+        const runK = me.sprinting ? 1.45 : 1;
+        const tilt = (this.pitch / PITCH_MAX) * 0.05;
+        ctx.save();
+        ctx.globalAlpha = 0.97;
+        // mao esquerda
+        ctx.save();
+        ctx.translate(-bobX * 0.75 + inL + shX * 0.6 - lunge * 0.12, H - 330 + bobY * 0.9 * runK + dropL + shY * 0.5);
+        ctx.rotate(-0.02 * fear + Math.sin(core.t * 1.7) * 0.012 + cK * 0.1 - runK * 0.015 * 0);
+        ctx.drawImage(fps.left, -46, 0, 340 * 0.86, 360 * 0.86);
+        ctx.restore();
+        // mao direita com lanterna
+        ctx.save();
+        ctx.translate(W - 486 + bobX - inR + shX + lunge * 0.28 - charge * 0.25, H - 396 + bobY * runK + dropR + shY - (this.pitch / PITCH_MAX) * 12);
+        ctx.rotate(tilt + (fear ? Math.sin(core.t * 29) * 0.014 : 0) + Math.sin(core.t * 1.3) * 0.009 + cK * 0.08 + lunge * 0.025);
+        ctx.drawImage(fps.right, 0, 0, 560 * 0.86, 440 * 0.86);
+        ctx.restore();
+        if (this.pulseHold && this.pulseCharge > 0.04) {
+          const pc = clamp(this.pulseCharge / (this.fx ? this.fx.pulseTime : 1), 0, 1);
+          ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = `rgba(150,225,255,${(0.25 + pc * 0.55).toFixed(3)})`; ctx.lineWidth = 2.5;
+          for (let i = 0; i < 4; i++) {
+            const a = core.t * 7 + i * 1.6;
+            ctx.beginPath(); ctx.arc(W * 0.68 + Math.cos(a) * (26 + pc * 26), H * 0.64 + Math.sin(a) * 15, 2.2 + pc * 2.2, 0, 7); ctx.stroke();
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
+    // lanternas dos bots por cima da escuridao (o facho deles tambem ilumina)
+    for (const p of this.players) if (!p.isLocal && !p.hidden && !p.down) this.drawBotFlash(ctx, p);
+    if (this.pulseFlash > 0) {
+      ctx.fillStyle = `rgba(150,220,255,${(this.pulseFlash * 0.42).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+      // anel de choque do PULSO
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      const rk = 1 - this.pulseFlash;
+      ctx.strokeStyle = `rgba(170,235,255,${(this.pulseFlash * 0.75).toFixed(3)})`;
+      ctx.lineWidth = 10 * this.pulseFlash + 2;
+      ctx.beginPath(); ctx.arc(W / 2, horizon + H * 0.06, 30 + rk * W * 0.55, 0, 7); ctx.stroke();
+      ctx.strokeStyle = `rgba(220,248,255,${(this.pulseFlash * 0.4).toFixed(3)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(W / 2, horizon + H * 0.06, 12 + rk * W * 0.38, 0, 7); ctx.stroke();
+      ctx.restore();
+    }
     // susto (garra gigante)
     if (this.scareT > 0 && SPR.porter) {
       const k = clamp(this.scareT / 1.3, 0, 1);
@@ -1244,11 +1561,21 @@ export const gameScene = {
       ctx.fillStyle = "#120B09"; ctx.fillRect(0, 0, W, 38); ctx.fillRect(0, H - 34, W, 34);
       ctx.fillStyle = "rgba(232,163,61,.12)"; ctx.fillRect(0, 38, W, 2); ctx.fillRect(0, H - 36, W, 2);
     }
+    if (this.adminBloodT > 0) {
+      ctx.fillStyle = `rgba(120,8,18,${(0.10 + Math.sin(core.t * 3) * 0.035).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+      txt(ctx, "LUA DE SANGUE", W / 2, 146, 16, "rgba(255,120,120,.85)", { align: "center", weight: 800, shadow: "rgba(0,0,0,.8)", shadowY: 2 });
+    }
+    if (this.adminPowers && this.adminPowers.has("rainbow")) {
+      ctx.save(); ctx.globalAlpha = 0.1; ctx.fillStyle = `hsl(${Math.floor(core.t * 90) % 360} 90% 60%)`; ctx.fillRect(0, 0, W, H); ctx.restore();
+    }
+    if (this.adminStormT > 0) txt(ctx, "TEMPESTADE DE EVENTOS " + Math.ceil(this.adminStormT) + "s", W / 2, 164, 13, "#C58CE8", { align: "center", weight: 800, shadow: "rgba(0,0,0,.8)", shadowY: 2 });
     this.drawHUD(ctx);
+    if (this.pingOpen) this.drawPing(ctx);
     if (this.tapeView) this.drawTape(ctx);
-    if (this.paused) this.drawPause(ctx);
+    if (this.paused && !this.adminOpen) this.drawPause(ctx);
     if (this.phase === "dead") this.drawDead(ctx);
     if (this.phase === "won") this.drawWon(ctx);
+    if (this.adminOpen) this.drawAdmin(ctx);
   },
   // -------- HUD --------
   bar(ctx, x, y, w, label, val, col) {
@@ -1262,10 +1589,16 @@ export const gameScene = {
     const active = this.phase === "play" && !this.paused && !this.tapeView;
     // pausa
     if (active) hbtn(ctx, "II", BTN.pause.x, BTN.pause.y, BTN.pause.w, BTN.pause.h, "rgba(20,16,24,.85)", () => { this.paused = true; sfx.click(); }, { size: 16 });
+    if (active && account.isAdmin()) hbtn(ctx, "ADMIN", BTN.admin.x, BTN.admin.y, BTN.admin.w, BTN.admin.h, "#6B4C8A", () => { this.openAdmin(); }, { size: 13 });
     // topo
     panel(ctx, W / 2 - 300, 14, 600, 40, { r: 20, fill: "rgba(12,9,16,.8)", shadow: false, stroke: "rgba(232,163,61,.35)" });
     txt(ctx, `ANDAR ${this.floor}/6 • ${T.name.toUpperCase()} • ${T.obj.label} ${this.installed}/${this.need}`, W / 2, 39, 14, "#F7EFE1", { align: "center", weight: 800 });
     txt(ctx, T.ruleDesc, W / 2, 72, 12, "rgba(232,163,61,.9)", { align: "center", weight: 700 });
+    if (this.noExit) {
+      const mm = Math.floor(Math.max(0, this.surviveLeft) / 60), ss = String(Math.floor(Math.max(0, this.surviveLeft) % 60)).padStart(2, "0");
+      txt(ctx, "SEM SAIDA — SOBREVIVA " + mm + ":" + ss, W / 2, 90, 13, "#E8836F", { align: "center", weight: 800 });
+    } else if (this.endless) txt(ctx, "ANDAR 13 INFINITO", W / 2, 90, 13, "#C58CE8", { align: "center", weight: 800 });
+    else if (this.chaosMode) txt(ctx, "ABUSO / CAOS", W / 2, 90, 13, "#C58CE8", { align: "center", weight: 800 });
     // seta objetivo
     let obj = null, objLabel = "";
     if (this.installed >= this.need) { obj = this.elevator; objLabel = "ELEVADOR"; }
@@ -1287,7 +1620,8 @@ export const gameScene = {
     this.bar(ctx, W - 330, 108, 300, "SANIDADE", me.sanity, me.sanity < 30 ? "#D9573F" : "#A8C8A0");
     this.bar(ctx, W - 330, 144, 300, "LANTERNA", me.battery, me.battery < 20 ? "#D9573F" : "#E8A33D");
     this.bar(ctx, W - 330, 180, 300, "FOLEGO", me.stamina, "#B8CFE0");
-    if (me.battery < 30) txt(ctx, "PULSO indisponivel: bateria < 30%", W - 330, 212, 12, "#E8836F", { weight: 800 });
+    const pCost = this.fx ? this.fx.pulseCost : 30;
+    if (me.battery < pCost) txt(ctx, "PULSO indisponivel: bateria < " + pCost + "%", W - 330, 212, 12, "#E8836F", { weight: 800 });
     const carried = me.carrying.join(", ");
     if (carried) txt(ctx, "Mochila: " + carried, W - 330, 232, 13, "#F2C063", { weight: 800, shadow: "rgba(0,0,0,.8)", shadowY: 2 });
     // toasts
@@ -1318,14 +1652,15 @@ export const gameScene = {
     const canPulse = this.canPulseNow();
     panel(ctx, pr.x, pr.y, pr.w, pr.h, { r: 16, fill: this.pulseHold ? "#2F6484" : comboOpen ? "rgba(60,110,140,.95)" : canPulse ? "rgba(30,62,84,.92)" : "rgba(24,19,30,.8)", shadow: false, stroke: comboOpen ? "rgba(180,240,255,.9)" : "rgba(140,220,255,.5)", lw: comboOpen ? 3 : 2 });
     if (this.pulseHold || this.pulseCharge > 0) {
-      const k = clamp(this.pulseHold ? this.pulseCharge : 0, 0, 1);
+      const k = clamp(this.pulseHold ? this.pulseCharge / (this.fx ? this.fx.pulseTime : 1) : 0, 0, 1);
       ctx.fillStyle = "rgba(143,227,255,.85)"; rr(ctx, pr.x + 6, pr.y + pr.h - 16, (pr.w - 12) * k, 8, 4); ctx.fill();
     }
     txt(ctx, this.pulseHold ? Math.round(clamp(this.pulseCharge, 0, 1) * 100) + "%" : comboOpen ? "COMBO!" : "PULSO", pr.x + pr.w / 2, pr.y + 36, 20, canPulse ? "#DFF6FF" : "rgba(247,239,225,.42)", { align: "center", font: F.d, weight: 700 });
-    txt(ctx, comboOpen ? "segure p/ 6s • " + Math.ceil(e.comboWindow) + "s" : e && e.stunT > 0 ? "CONGELADO " + Math.ceil(e.stunT) + "s" : e && e.immuneT > 0 ? "IMUNE " + Math.ceil(e.immuneT) + "s" : "segure 1s • 30%", pr.x + pr.w / 2, pr.y + 60, 11, comboOpen ? "#DFF6FF" : immune ? "#8FE3FF" : "rgba(220,240,255,.68)", { align: "center", weight: 700 });
+    txt(ctx, comboOpen ? "segure p/ 6s • " + Math.ceil(e.comboWindow) + "s" : e && e.stunT > 0 ? "CONGELADO " + Math.ceil(e.stunT) + "s" : e && e.immuneT > 0 ? "IMUNE " + Math.ceil(e.immuneT) + "s" : "segure " + (this.fx ? this.fx.pulseTime.toFixed(1) : "1") + "s • " + pCost + "%", pr.x + pr.w / 2, pr.y + 60, 11, comboOpen ? "#DFF6FF" : immune ? "#8FE3FF" : "rgba(220,240,255,.68)", { align: "center", weight: 700 });
     // acoes
+    hbtn(ctx, this.pingOpen ? "PING..." : "PING", BTN.ping.x, BTN.ping.y, BTN.ping.w, BTN.ping.h, this.pingOpen ? "#6B4C8A" : "rgba(24,19,30,.88)", () => { this.pingOpen = !this.pingOpen; sfx.click(); }, { size: 15 });
     hbtn(ctx, this.runToggle ? "CORRENDO" : "CORRER", BTN.run.x, BTN.run.y, BTN.run.w, BTN.run.h, this.runToggle ? "#D9573F" : "rgba(24,19,30,.88)", () => { this.runToggle = !this.runToggle; sfx.click(); }, { size: 17 });
-    hbtn(ctx, this.crouch ? "AGACHADO" : "AGACHAR", BTN.crouch.x, BTN.crouch.y, BTN.crouch.w, BTN.crouch.h, this.crouch ? "#7FA2BE" : "rgba(24,19,30,.88)", () => { this.crouch = !this.crouch; sfx.click(); }, { size: 14 });
+    hbtn(ctx, this.hiding ? "NO ARMARIO" : this.crouch ? "AGACHADO" : "AGACHAR", BTN.crouch.x, BTN.crouch.y, BTN.crouch.w, BTN.crouch.h, this.crouch ? "#7FA2BE" : "rgba(24,19,30,.88)", () => { if (!this.hiding) { this.crouch = !this.crouch; sfx.click(); } }, { size: 14 });
     hbtn(ctx, "GRITAR", BTN.shout.x, BTN.shout.y, BTN.shout.w, BTN.shout.h, "rgba(24,19,30,.88)", () => this.shout(), { size: 14 });
     hbtn(ctx, this.flash && me.battery > 0 ? "LANTERNA ON" : "LANTERNA", BTN.flash.x, BTN.flash.y, BTN.flash.w, BTN.flash.h, this.flash && me.battery > 0 ? "#C27E1C" : "rgba(24,19,30,.88)", () => { if (me.battery > 0) { this.flash = !this.flash; sfx.click(); } }, { size: 16 });
     hbtn(ctx, this.hiding ? "SAIR" : "INTERAGIR", BTN.interact.x, BTN.interact.y, BTN.interact.w, BTN.interact.h, "#E8A33D", () => { this.queueInteract = true; }, { size: 19 });
@@ -1346,6 +1681,255 @@ export const gameScene = {
     wrap(ctx, tv.text, W / 2 - 280, 288, 560, 18, 31, "#F7EFE1", { weight: 600 });
     txt(ctx, "Fita " + (store.tapes.length) + "/6 guardada. Toque para fechar.", W / 2, 490, 14, "rgba(247,239,225,.55)", { align: "center", weight: 700 });
   },
+  // -------- painel admin abuse --------
+  openAdmin() {
+    if (!account.isAdmin()) { this.toast("So o admin abre este painel."); return; }
+    this._pausedBeforeAdmin = this.paused;
+    this.adminOpen = true; this.paused = true; this.adminMsg = "";
+    if (!this.adminTarget) this.adminTarget = account.nick || "";
+    sfx.click();
+  },
+  closeAdmin() {
+    this.adminOpen = false; this.adminField = false;
+    try { blurTyper(); } catch (e) {}
+    this.paused = !!this._pausedBeforeAdmin;
+  },
+  adminLogAdd(cmd, arg = "", who = account.nick || "admin") {
+    this.adminLog.unshift({ at: new Date().toLocaleTimeString("pt-BR"), who, cmd: cmd + (arg ? " → " + arg : "") });
+    if (this.adminLog.length > 26) this.adminLog.pop();
+  },
+  adminDo(cmd, arg = "") {
+    if (!account.isAdmin()) return;
+    if (this.online && !this.authority) {
+      NET.sendTo("host", { t: "admin", cmd, arg });
+      this.adminMsg = "Enviado ao host: " + cmd + (arg ? " " + arg : "");
+      this.adminLogAdd(cmd, arg + " (enviado)");
+      return;
+    }
+    this.adminApply(cmd, arg, account.nick || "admin");
+  },
+  adminApply(cmd, arg = "", who = "admin") {
+    const e = this.entity, me = this.me;
+    if (cmd === "blackout") { this.blackoutT = 8; noiseAt(0, 0.35, 0.045, 120); this.toast("ADMIN: apagao forcado."); }
+    else if (cmd === "knocks") { playKnocks(e ? this.panOf(e.x, e.y) : 0); this.toast("ADMIN: tres batidas."); }
+    else if (cmd === "whisper") { playWhisper(Math.random() * 2 - 1); if (me) me.sanity = Math.max(1, me.sanity - 5); this.toast("ADMIN: sussurros."); }
+    else if (cmd === "silhouette" && me) {
+      const a = me.a + (Math.random() * 0.5 - 0.25);
+      this.silhouette = { x: me.x + Math.cos(a) * 3.2, y: me.y + Math.sin(a) * 3.2 }; this.silhouetteT = 1.6;
+      playCreak(0); this.toast("ADMIN: silhueta.");
+    }
+    else if (cmd === "blood") { this.adminBloodT = 45; this.toast("ADMIN: lua de sangue (45s)."); }
+    else if (cmd === "rain") { this.adminRainT = 15; this.adminRainTick = 0; this.toast("ADMIN: chuva de itens."); }
+    else if (cmd === "fog") { this.adminFogT = 30; this.toast("ADMIN: nevoa pesada (30s)."); }
+    else if (cmd === "waltz") { this.musicOn = true; this.musicT = 30; playWaltz(); this.toast("ADMIN: a valsa toca."); }
+    else if (cmd === "double") { this.adminDoubleT = 90; this.toast("ADMIN: cupons em dobro (90s)."); }
+    else if (cmd === "storm") { this.adminStormT = 25; this.toast("ADMIN: tempestade de eventos (25s)."); }
+    else if (cmd === "kill") { if (e) { e.deadT = 60; e.hiddenT = 0; e.stunT = 0; e.moving = false; this.toast("ADMIN: porteiro banido por 60s."); } }
+    else if (cmd === "revive_porter") { if (e) { e.deadT = 0; e.stunT = 0; e.hiddenT = 0; e.x = this.farSpawn.x; e.y = this.farSpawn.y; e.tx = e.x; e.ty = e.y; e.path = []; e.targetId = null; this.toast("ADMIN: porteiro ressuscitado."); } }
+    else if (cmd === "freeze") { if (e) { e.stunT = 30; e.immuneT = 0; e.comboWindow = 0; this.toast("ADMIN: porteiro congelado 30s."); } }
+    else if (cmd === "tp" && me && e) { e.x = me.x + Math.cos(me.a) * 1.5; e.y = me.y + Math.sin(me.a) * 1.5; e.tx = e.x; e.ty = e.y; e.path = []; e.targetId = me.id; e.repathT = 0; this.toast("ADMIN: porteiro teleportado ate voce."); }
+    else if (cmd === "clone" && e) {
+      this.entityClones.push({ ...e, x: e.x + (Math.random() * 2 - 1), y: e.y + (Math.random() * 2 - 1), tx: e.x, ty: e.y, path: [], stunT: 0, deadT: 0, hiddenT: 0, clone: true, animT: Math.random() * 3 });
+      this.toast("ADMIN: copia do porteiro criada.");
+    }
+    else if (cmd === "clearclones") { this.entityClones = []; this.toast("ADMIN: copias removidas."); }
+    else if (cmd === "fast") { this.adminEntityFast = !this.adminEntityFast; this.toast("ADMIN: porteiro " + (this.adminEntityFast ? "rapido" : "normal")); }
+    else if (cmd === "passive") { this.adminPassive = !this.adminPassive; this.toast("ADMIN: porteiro " + (this.adminPassive ? "passivo" : "agressivo")); }
+    else if (cmd === "size") { this.adminScale = this.adminScale === 1 ? 1.7 : this.adminScale === 1.7 ? 0.55 : 1; this.toast("ADMIN: tamanho do porteiro " + this.adminScale.toFixed(2)); }
+    else if (cmd === "diff") { store.diff = (store.diff + 1) % DIFFS.length; store.write(); this.diff = DIFFS[store.diff]; this.toast("ADMIN: dificuldade " + this.diff.n); }
+    else if (cmd === "floor+") { if (this.floor < 6) this.setupFloor((Math.random() * 1e9) | 0, this.floor + 1, true); }
+    else if (cmd === "floor-") { if (this.floor > 1) this.setupFloor((Math.random() * 1e9) | 0, this.floor - 1, true); }
+    else if (cmd === "install") { this.installed = this.need; this.toast("ADMIN: elevador completo."); }
+    else if (cmd === "win") { this.closeAdmin(); this.winGame(); }
+    else if (cmd === "rewind") { this.closeAdmin(); this.rewind(); }
+    else if (cmd === "restart") { this.closeAdmin(); this.restartRun(); }
+    else if (cmd === "revive_player" || cmd === "down_player" || cmd === "tp_player") {
+      const t = this.players.find((p) => p.name.toLowerCase() === String(arg).toLowerCase());
+      if (!t) this.adminMsg = "Jogador nao encontrado: " + arg;
+      else if (cmd === "revive_player") { t.down = false; t.riseT = 1.1; t.sanity = 100; this.toast("ADMIN: " + t.name + " revivido."); }
+      else if (cmd === "down_player") { t.down = true; t.moving = false; this.toast("ADMIN: " + t.name + " derrubado."); }
+      else if (me) { t.x = me.x + 0.8; t.y = me.y; t.tx = t.x; t.ty = t.y; this.toast("ADMIN: " + t.name + " teleportado."); }
+    }
+    else if (cmd === "power") { this.adminToggle(arg); }
+    else if (cmd === "allpowers") { for (const k of ["invis", "noclip", "speed", "infbat", "invincible", "rainbow", "party", "rain", "giant"]) this.adminPowers.add(k); this.toast("ADMIN: todos os poderes."); }
+    else if (cmd === "clearpowers") { this.adminPowers.clear(); this.adminScale = 1; this.adminPassive = false; this.adminEntityFast = false; this.toast("ADMIN: poderes removidos."); }
+    else if (cmd === "code") {
+      const code = "E13" + Math.random().toString(36).slice(2, 6).toUpperCase();
+      let all = {};
+      try { all = JSON.parse(localStorage.getItem("elevador13_codes_v1") || "{}") || {}; } catch (x) {}
+      all[code] = { coupons: 500, frags: 50, createdAt: new Date().toISOString(), by: who };
+      try { localStorage.setItem("elevador13_codes_v1", JSON.stringify(all)); } catch (x) {}
+      this.adminMsg = "Codigo criado: " + code + " (500 cupons + 50 fragmentos)";
+      this.toast("Codigo: " + code);
+    }
+    else { this.adminMsg = "Comando desconhecido: " + cmd; return; }
+    this.adminLogAdd(cmd, arg, who);
+  },
+  adminToggle(power) {
+    const P = this.adminPowers;
+    if (P.has(power)) P.delete(power); else P.add(power);
+    if (power === "giant" && P.has("giant")) P.delete("tiny");
+    if (power === "tiny" && P.has("tiny")) P.delete("giant");
+    if ((power === "giant" || power === "tiny") && !P.has("giant") && !P.has("tiny")) this.adminScale = 1;
+    this.adminLogAdd("poder", power + " " + (P.has(power) ? "ON" : "OFF"));
+  },
+  async adminGrant(kind) {
+    const nick = String(this.adminTarget || "").trim();
+    if (!nick) { this.adminMsg = "Digite o nick do alvo."; return; }
+    if (this.adminBusy) return;
+    let payload = null;
+    if (kind === "coupons") payload = { coupons: 1000 };
+    else if (kind === "frags") payload = { frags: 100 };
+    else if (kind === "skin_p") payload = { skinCat: "personagem", skinId: SKINS.personagem[SKINS.personagem.length - 1].id };
+    else if (kind === "skin_l") payload = { skinCat: "lanterna", skinId: SKINS.lanterna[SKINS.lanterna.length - 1].id };
+    else if (kind === "skin_g") payload = { skinCat: "luvas", skinId: SKINS.luvas[SKINS.luvas.length - 1].id };
+    else if (kind === "tape") payload = { tapeId: TAPES[(Math.random() * TAPES.length) | 0].id };
+    else if (kind === "stats") payload = { stats: { stuns: 50, escapes: 5, tapes: 2 } };
+    if (!payload) return;
+    this.adminBusy = true; this.adminMsg = "Entregando...";
+    const r = await account.grant(nick, payload);
+    this.adminBusy = false;
+    this.adminMsg = r.message || r.error || "Falhou.";
+    if (r.ok) this.adminLogAdd("grant:" + kind, nick);
+  },
+  adminSpawnItem() {
+    const me = this.me; if (!me) return;
+    const a = Math.random() * Math.PI * 2, r = 1.4 + Math.random() * 2.6;
+    let x = me.x + Math.cos(a) * r, y = me.y + Math.sin(a) * r;
+    if (!passable(this.grid, Math.floor(x), Math.floor(y))) { x = me.x; y = me.y; }
+    const roll = Math.random();
+    const type = roll < 0.55 ? "battery" : roll < 0.82 ? "pill" : "part";
+    this._admId = (this._admId || 0) + 1;
+    this.items.push({
+      id: "adm" + this._admId, type, kind: type, objective: type === "part",
+      name: type === "battery" ? "Pilha" : type === "pill" ? "Calmante" : (this.objNames[0] || "Peca"), x, y, taken: false,
+    });
+  },
+  updateAdmin(dt) {
+    for (const k of ["adminBloodT", "adminFogT", "adminStormT", "adminRainT", "adminDoubleT"]) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    if (this.adminStormT > 0) this.eventT = Math.min(this.eventT, 1.1);
+    const P = this.adminPowers;
+    if (!P) return;
+    if (P.has("party")) this.eventT = Math.min(this.eventT, 0.8);
+    if (P.has("rain")) { this.adminRainTick -= dt; if (this.adminRainTick <= 0) { this.adminRainTick = 1.15; this.adminSpawnItem(); } }
+    if (P.has("giant")) this.adminScale = 1.7; else if (P.has("tiny")) this.adminScale = 0.55;
+    for (const c of this.entityClones) {
+      c.animT = (c.animT || 0) + dt;
+      const t = this.me, d = Math.hypot(t.x - c.x, t.y - c.y);
+      if (d > 1.3) { c.x += (t.x - c.x) / d * dt * 1.1; c.y += (t.y - c.y) / d * dt * 1.1; c.moving = true; c.a = Math.atan2(t.y - c.y, t.x - c.x); }
+      else c.moving = false;
+    }
+  },
+  adminFocusNick() {
+    this.adminField = true;
+    setTyper({
+      value: this.adminTarget || "", placeholder: "nick do alvo",
+      rect: { x: 340, y: 196, w: 600, h: 48 },
+      onInput: (v) => { this.adminTarget = String(v || "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 18); },
+      onEnter: () => { this.adminField = false; blurTyper(); },
+    });
+    focusTyper();
+  },
+  adminGrid(ctx, items, y0 = 176, cols = 3) {
+    const gap = 12, x0 = 40, w = (W - 80 - gap * (cols - 1)) / cols, h = 52;
+    items.forEach(([label, fn, fill, on], i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      hbtn(ctx, label, x0 + c * (w + gap), y0 + r * (h + 10), w, h, on ? "#4F7A56" : (fill || "#3A2E44"), () => { fn(); sfx.click(); }, { size: 13 });
+    });
+  },
+  drawAdmin(ctx) {
+    const me = this.me;
+    ctx.fillStyle = "rgba(4,2,8,.9)"; ctx.fillRect(0, 0, W, H);
+    ui.zone(0, 0, W, H, () => {}, { silent: true });
+    panel(ctx, 16, 14, W - 32, H - 28, { r: 18, fill: "rgba(18,13,24,.98)", stroke: "rgba(197,140,232,.5)" });
+    txt(ctx, "PAINEL ADMIN ABUSE", 40, 56, 28, "#F7EFE1", { font: F.d, weight: 700 });
+    txt(ctx, (account.nick || "admin") + (account.cloud ? " • nuvem" : " • local") + "  |  " + (this.online ? (this.authority ? "HOST" : "CLIENTE (manda ao host)") : "OFFLINE") + "  |  andar " + this.floor + "/6", 40, 78, 13, "#C58CE8", { weight: 700 });
+    hbtn(ctx, "FECHAR", W - 170, 26, 120, 40, "#8E3B2C", () => this.closeAdmin(), { size: 14 });
+    const tabs = [["EVENTOS", "eventos"], ["PORTEIRO", "porteiro"], ["PARTIDA", "partida"], ["CONTAS", "contas"], ["CAOS", "caos"], ["AUDITORIA", "auditoria"]];
+    tabs.forEach(([label, key], i) => {
+      hbtn(ctx, label, 40 + i * 198, 94, 190, 38, this.adminTab === key ? "#6B4C8A" : "rgba(34,26,42,.95)", () => { this.adminTab = key; this.adminMsg = ""; }, { size: 13 });
+    });
+    const P = this.adminPowers;
+    if (this.adminTab === "eventos") {
+      this.adminGrid(ctx, [
+        ["APAGAO", () => this.adminDo("blackout")],
+        ["BATIDAS", () => this.adminDo("knocks")],
+        ["SUSSURROS", () => this.adminDo("whisper")],
+        ["SILHUETA", () => this.adminDo("silhouette")],
+        ["LUA DE SANGUE", () => this.adminDo("blood"), "#5A2430"],
+        ["CHUVA DE ITENS", () => this.adminDo("rain"), "#2F5A46"],
+        ["NEVOA PESADA", () => this.adminDo("fog"), "#3A4A5E"],
+        ["VALSA", () => this.adminDo("waltz"), "#4A3A5E"],
+        ["CUPONS 2X", () => this.adminDo("double"), "#5A4A20"],
+        ["TEMPESTADE", () => this.adminDo("storm"), "#5E2F5A"],
+      ]);
+      txt(ctx, "Eventos valem para a partida atual. Lua/nevoa/tempestade duram 25-90s.", 40, 430, 12, "rgba(247,239,225,.55)", { weight: 700 });
+    } else if (this.adminTab === "porteiro") {
+      this.adminGrid(ctx, [
+        ["MATAR / BANIR 60s", () => this.adminDo("kill"), "#6E2A26"],
+        ["RESSUSCITAR", () => this.adminDo("revive_porter"), "#2F5A46"],
+        ["CONGELAR 30s", () => this.adminDo("freeze"), "#2F4A6E"],
+        ["TELEPORTAR ATE MIM", () => this.adminDo("tp"), "#5A3A6E"],
+        ["SPAWNAR COPIA", () => this.adminDo("clone"), "#4A2E5E"],
+        ["LIMPAR COPIAS", () => this.adminDo("clearclones")],
+        ["VELOCIDADE", () => this.adminDo("fast"), "#4A3A20", this.adminEntityFast],
+        ["PASSIVO", () => this.adminDo("passive"), "#2F4A46", this.adminPassive],
+        ["TAMANHO: " + this.adminScale.toFixed(2), () => this.adminDo("size"), "#4A3A5E"],
+      ]);
+    } else if (this.adminTab === "partida") {
+      this.adminGrid(ctx, [
+        ["DIFICULDADE: " + this.diff.n.toUpperCase(), () => this.adminDo("diff"), "#4A3A5E"],
+        ["ANDAR +1", () => this.adminDo("floor+")],
+        ["ANDAR -1", () => this.adminDo("floor-")],
+        ["INSTALAR TUDO", () => this.adminDo("install"), "#2F5A46"],
+        ["FORCAR VITORIA", () => this.adminDo("win"), "#2F5A46"],
+        ["FORCAR REWIND", () => this.adminDo("rewind"), "#6E2A26"],
+        ["REINICIAR PARTIDA", () => this.adminDo("restart"), "#5A4A20"],
+      ]);
+      txt(ctx, "Trocar modo/regra: use os botoes de andar e o lobby (modos extras la).", 40, 330, 12, "rgba(247,239,225,.55)", { weight: 700 });
+    } else if (this.adminTab === "contas") {
+      txt(ctx, "ALVO (nick da conta)", 340, 188, 11, "#C58CE8", { weight: 800 });
+      panel(ctx, 340, 196, 600, 48, { r: 12, fill: "rgba(255,253,248,.95)", stroke: this.adminField ? "#C58CE8" : "rgba(197,140,232,.45)", lw: this.adminField ? 3 : 2 });
+      txt(ctx, this.adminTarget || "toque para digitar", 362, 228, 17, this.adminTarget ? "#4A3428" : "#A78B75", { weight: 700 });
+      ui.zone(340, 196, 600, 48, () => this.adminFocusNick(), { silent: true });
+      this.adminGrid(ctx, [
+        ["+1000 CUPONS", () => this.adminGrant("coupons"), "#5A4A20"],
+        ["+100 FRAGMENTOS", () => this.adminGrant("frags"), "#4A2E5E"],
+        ["SKIN PERSONAGEM", () => this.adminGrant("skin_p"), "#2F4A6E"],
+        ["SKIN LANTERNA", () => this.adminGrant("skin_l"), "#2F4A6E"],
+        ["SKIN LUVAS", () => this.adminGrant("skin_g"), "#2F4A6E"],
+        ["FITA VHS", () => this.adminGrant("tape"), "#4A3A5E"],
+        ["+STATS", () => this.adminGrant("stats"), "#2F5A46"],
+        ["REVIVER ALVO", () => this.adminDo("revive_player", this.adminTarget), "#2F5A46"],
+        ["DERRUBAR ALVO", () => this.adminDo("down_player", this.adminTarget), "#6E2A26"],
+        ["TELEPORTAR ALVO", () => this.adminDo("tp_player", this.adminTarget), "#5A3A6E"],
+        ["GERAR CODIGO", () => this.adminDo("code"), "#5A4A20"],
+      ], 258, 3);
+      if (this.adminMsg) wrap(ctx, this.adminMsg, 40, 470, W - 80, 13, 18, "#A8C8A0", { weight: 700 });
+    } else if (this.adminTab === "caos") {
+      this.adminGrid(ctx, [
+        ["INVISIVEL", () => this.adminDo("power", "invis"), "#2F4A6E", P.has("invis")],
+        ["NO-CLIP", () => this.adminDo("power", "noclip"), "#2F4A6E", P.has("noclip")],
+        ["VELOCIDADE 5x", () => this.adminDo("power", "speed"), "#5A4A20", P.has("speed")],
+        ["BATERIA INFINITA", () => this.adminDo("power", "infbat"), "#5A4A20", P.has("infbat")],
+        ["INVENCIVEL", () => this.adminDo("power", "invincible"), "#2F5A46", P.has("invincible")],
+        ["PORTEIRO GIGANTE", () => this.adminDo("power", "giant"), "#4A2E5E", P.has("giant")],
+        ["PORTEIRO MINI", () => this.adminDo("power", "tiny"), "#4A2E5E", P.has("tiny")],
+        ["ARCO-IRIS", () => this.adminDo("power", "rainbow"), "#5E2F5A", P.has("rainbow")],
+        ["FESTA (eventos)", () => this.adminDo("power", "party"), "#5E2F5A", P.has("party")],
+        ["CHUVA CONSTANTE", () => this.adminDo("power", "rain"), "#2F5A46", P.has("rain")],
+        ["TODOS OS PODERES", () => this.adminDo("allpowers"), "#6B4C8A"],
+        ["LIMPAR PODERES", () => this.adminDo("clearpowers"), "#6E2A26"],
+      ]);
+    } else {
+      txt(ctx, "AUDITORIA (ultimas acoes desta sessao)", 40, 170, 16, "#C58CE8", { weight: 800 });
+      if (!this.adminLog.length) txt(ctx, "Nenhuma acao ainda.", 40, 200, 13, "rgba(247,239,225,.5)", { weight: 700 });
+      this.adminLog.forEach((l, i) => {
+        txt(ctx, l.at + "  " + l.who + "  " + l.cmd, 40, 200 + i * 18, 12, i % 2 ? "rgba(247,239,225,.75)" : "#F7EFE1", { weight: 700 });
+      });
+      txt(ctx, "No online, o host valida e aplica. Concessoes de conta gravam no perfil do nick.", 40, H - 40, 12, "rgba(247,239,225,.5)", { weight: 700 });
+    }
+  },
   drawPause(ctx) {
     ctx.fillStyle = "rgba(6,4,10,.84)"; ctx.fillRect(0, 0, W, H);
     txt(ctx, "PAUSADO", W / 2, 112, 54, "#F7EFE1", { align: "center", font: F.d, weight: 700, shadow: "rgba(0,0,0,.7)", shadowY: 3 });
@@ -1357,6 +1941,8 @@ export const gameScene = {
     hbtn(ctx, "SAIR PARA O MENU", W / 2 - 180, 458, 360, 50, "#8E3B2C", () => { NET.destroy(); this.stopAmbient(); go("menu"); });
     txt(ctx, "Olhar: arraste o lado direito (sensibilidade acima, 0.40x a 2.00x).", W / 2, 562, 14, "rgba(247,239,225,.58)", { align: "center", weight: 600 });
     txt(ctx, "PULSO: segure o botao por 1s (custa 30% da bateria; ele fica imune 10s).", W / 2, 588, 13, "rgba(232,163,61,.8)", { align: "center", weight: 700 });
+    const fxLine = "Skin " + equippedSkin("personagem").n + " [" + fxSummary("personagem", store.equipped.personagem) + "]  •  " + equippedSkin("lanterna").n + " [" + fxSummary("lanterna", store.equipped.lanterna) + "]  •  " + equippedSkin("luvas").n + " [" + fxSummary("luvas", store.equipped.luvas) + "]";
+    wrap(ctx, fxLine, W / 2 - 380, 614, 760, 12, 17, "rgba(168,200,160,.9)", { align: "center", weight: 700 });
   },
   drawDead(ctx) {
     ctx.fillStyle = "rgba(10,2,4,.84)"; ctx.fillRect(0, 0, W, H);

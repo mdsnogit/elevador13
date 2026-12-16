@@ -1,3 +1,4 @@
+import { rewardMul } from "./schedule.js";
 // Save, missoes, cupons, skins e roleta (gacha). Sem DOM.
 
 export const SAVE_KEY = "elevador13_horror_v3";
@@ -16,6 +17,7 @@ export const SKINS = {
   personagem: [
     { id: "p_tecnico", n: "Técnico", r: 0, c1: "#C9793F", c2: "#3E4E5E" },
     { id: "p_zelador", n: "Zelador", r: 0, c1: "#6F9A66", c2: "#4A4038" },
+    { id: "p_jardineiro", n: "Jardineiro", r: 0, c1: "#4F7A56", c2: "#6B4A2E" },
     { id: "p_hospede", n: "Hóspede", r: 0, c1: "#B98AA8", c2: "#5B4A5E" },
     { id: "p_cozinheiro", n: "Cozinheiro", r: 1, c1: "#E8E4DC", c2: "#C45843" },
     { id: "p_seguranca", n: "Segurança", r: 1, c1: "#3E4A5E", c2: "#E8A33D" },
@@ -49,6 +51,49 @@ export const SKINS = {
 };
 
 export const COST_1 = 100, COST_10 = 900, COST_FRAG = 100;
+
+// Efeitos reais de cada skin. Vantagem + desvantagem, aplicadas no jogo.
+export const SKIN_FX = {
+  p_tecnico: { speed: 1.02, battery: 1.12, label: "+2% velocidade • -12% bateria" },
+  p_zelador: { battery: 0.82, sanity: 1.08, label: "+18% bateria • -8% sanidade" },
+  p_jardineiro: { sanity: 0.78, battery: 1.10, label: "+22% sanidade • -10% bateria" },
+  p_hospede: { sanity: 0.82, speed: 0.96, label: "+18% sanidade • -4% velocidade" },
+  p_cozinheiro: { revive: 0.82, sanity: 1.12, label: "+18% revive • -12% sanidade" },
+  p_seguranca: { stamina: 0.72, speed: 0.97, label: "+28% folego • -3% velocidade" },
+  p_noiva: { sanity: 0.72, speed: 1.05, battery: 1.16, label: "+28% sanidade • -5% velocidade e -16% bateria" },
+  p_medico: { revive: 0.62, speed: 0.95, label: "+38% revive • -5% velocidade" },
+  p_bombeiro: { blackout: true, battery: 0.92, speed: 0.94, label: "Luz no apagao • -6% velocidade" },
+  p_hospede13: { stun: 0.5, pulseCost: 0.9, sanity: 1.2, label: "+0,5s PULSO • -20% sanidade" },
+  p_porteiro: { catch: 0.78, battery: 1.22, sanity: 1.1, label: "-22% alcance dele • -22% bateria" },
+  p_dourado: { speed: 1.06, battery: 1.24, sanity: 1.14, label: "+6% velocidade • -24% bateria e -14% sanidade" },
+  l_velha: { label: "feixe equilibrado" },
+  l_aco: { battery: 0.9, label: "+10% bateria • feixe frio" },
+  l_latao: { battery: 0.84, sanity: 0.94, label: "+16% bateria • -6% sanidade" },
+  l_verde: { battery: 1.16, sanity: 0.88, label: "+12% sanidade • -16% bateria" },
+  l_neon: { pulseCost: 0.9, battery: 1.18, label: "-10% custo do PULSO • -18% bateria" },
+  l_coral: { sanity: 0.9, catch: 0.94, battery: 1.1, label: "+10% sanidade • -10% bateria" },
+  l_facho: { stun: 1, battery: 1.05, label: "+1s PULSO • -5% bateria" },
+  l_abismo: { stun: 1, sanity: 0.88, label: "+1s PULSO • -12% sanidade" },
+  g_tecnico: { label: "pegada firme" },
+  g_cirurgiao: { revive: 0.8, battery: 1.05, label: "+20% revive • -5% bateria" },
+  g_cozinha: { revive: 0.88, sanity: 0.94, label: "+12% revive • -6% sanidade" },
+  g_zelador: { speed: 1.02, battery: 1.06, label: "+2% velocidade • -6% bateria" },
+  g_couro: { pulseCost: 0.88, speed: 0.98, label: "-12% custo do PULSO • -2% velocidade" },
+  g_ouro: { sanity: 0.9, battery: 1.12, label: "+10% sanidade • -12% bateria" },
+  g_sangue: { stun: 0.5, revive: 0.9, label: "+0,5s PULSO • +10% revive" },
+  g_sobra: { stun: 0.5, catch: 0.92, battery: 1.15, label: "+0,5s PULSO • -15% bateria" },
+};
+
+export function skinFx(cat, id) {
+  const base = { speed: 1, battery: 1, sanity: 1, stamina: 1, revive: 1, pulseCost: 1, pulseTime: 1, catch: 1, stun: 0, blackout: false };
+  const fx = SKIN_FX[id] || {};
+  return Object.assign(base, fx);
+}
+
+export function fxSummary(cat, id) {
+  const it = SKINS[cat].find((s) => s.id === id);
+  return (it && SKIN_FX[id] && SKIN_FX[id].label) || "sem efeito";
+}
 
 // ---------------------------- missoes ----------------------------
 export const DAILY_POOL = [
@@ -108,6 +153,24 @@ function freshStats() {
 function freshMissions() {
   return { date: "", week: "", dailyCounts: {}, dailyClaimed: [], weeklyCounts: {}, weeklyClaimed: [], permClaimed: [] };
 }
+function freshItems() { return { battery: 2, pill: 1, magnet: 0, shield: 1, key: 0 }; }
+function freshStreak() { return { last: "", days: 0, best: 0 }; }
+function freshGifts() { return { day: "", left: 3 }; }
+function cleanItems(d) {
+  const out = freshItems();
+  if (d && typeof d === "object") for (const k of Object.keys(out)) if (d[k] != null) out[k] = Math.max(0, Math.floor(Number(d[k]) || 0));
+  return out;
+}
+function cleanStreak(d) {
+  const out = freshStreak();
+  if (d && typeof d === "object") { out.last = String(d.last || ""); out.days = Math.max(0, Number(d.days) || 0); out.best = Math.max(out.days, Number(d.best) || 0); }
+  return out;
+}
+function cleanGifts(d) {
+  const out = freshGifts();
+  if (d && typeof d === "object") { out.day = String(d.day || ""); out.left = Math.max(0, Number(d.left ?? 3) || 0); }
+  return out;
+}
 
 // ---------------------------- save ----------------------------
 export const store = {
@@ -119,6 +182,16 @@ export const store = {
   stats: freshStats(),
   tapes: [],
   missions: freshMissions(),
+  items: freshItems(),
+  streak: freshStreak(),
+  titles: [],
+  title: "",
+  redeemed: [],
+  friends: [],
+  gifts: freshGifts(),
+  claimedDiary: [],
+  extraMode: "normal",
+  season: "",
 
   load() {
     let d = {};
@@ -141,18 +214,97 @@ export const store = {
         this.missions.weeklyClaimed = (d.missions.weeklyClaimed || []).slice();
         this.missions.permClaimed = (d.missions.permClaimed || []).slice();
       }
+      if (d.items) this.items = cleanItems(d.items);
+      if (d.streak) this.streak = cleanStreak(d.streak);
+      if (Array.isArray(d.titles)) this.titles = d.titles.filter((x) => typeof x === "string").slice(0, 40);
+      if (typeof d.title === "string") this.title = d.title.slice(0, 40);
+      if (Array.isArray(d.redeemed)) this.redeemed = d.redeemed.filter((x) => typeof x === "string").slice(0, 200);
+      if (Array.isArray(d.friends)) this.friends = d.friends.filter((x) => typeof x === "string").slice(0, 60);
+      if (d.gifts) this.gifts = cleanGifts(d.gifts);
+      if (Array.isArray(d.claimedDiary)) this.claimedDiary = d.claimedDiary.filter((x) => typeof x === "string");
+      if (typeof d.extraMode === "string") this.extraMode = d.extraMode;
+      if (typeof d.season === "string") this.season = d.season;
     }
     this.ensurePeriods();
   },
   write() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        name: this.name, fov: this.fov, sens: this.sens, wins: this.wins, best: this.best, diff: this.diff,
-        introSeen: this.introSeen, coupons: this.coupons, frags: this.frags,
-        owned: this.owned, equipped: this.equipped, pity: this.pity,
-        stats: this.stats, tapes: this.tapes, missions: this.missions,
-      }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.export()));
     } catch (e) {}
+  },
+  export() {
+    return {
+      name: this.name, fov: this.fov, sens: this.sens, wins: this.wins, best: this.best, diff: this.diff,
+      introSeen: this.introSeen, coupons: this.coupons, frags: this.frags,
+      owned: this.owned, equipped: this.equipped, pity: this.pity,
+      stats: this.stats, tapes: this.tapes, missions: this.missions,
+      items: this.items, streak: this.streak, titles: this.titles, title: this.title,
+      redeemed: this.redeemed, friends: this.friends, gifts: this.gifts,
+      claimedDiary: this.claimedDiary, extraMode: this.extraMode, season: this.season,
+    };
+  },
+  applyCloud(d = {}) {
+    if (!d || typeof d !== "object") return;
+    for (const k of ["name", "fov", "sens", "wins", "best", "diff", "introSeen", "coupons", "frags", "pity"]) {
+      if (d[k] != null) this[k] = d[k];
+    }
+    if (d.owned) for (const c of CATS) if (Array.isArray(d.owned[c])) this.owned[c] = d.owned[c].filter((id) => SKINS[c].some((s) => s.id === id));
+    for (const c of CATS) if (!this.owned[c].length) this.owned[c] = [SKINS[c][0].id];
+    if (d.equipped) for (const c of CATS) if (d.equipped[c] && this.owned[c].includes(d.equipped[c])) this.equipped[c] = d.equipped[c];
+    if (d.stats) Object.assign(this.stats, freshStats(), d.stats);
+    if (Array.isArray(d.tapes)) this.tapes = d.tapes.slice();
+    if (d.missions) {
+      const fm = freshMissions();
+      this.missions = Object.assign(fm, d.missions);
+      this.missions.dailyCounts = Object.assign({}, d.missions.dailyCounts || {});
+      this.missions.weeklyCounts = Object.assign({}, d.missions.weeklyCounts || {});
+      this.missions.dailyClaimed = (d.missions.dailyClaimed || []).slice();
+      this.missions.weeklyClaimed = (d.missions.weeklyClaimed || []).slice();
+      this.missions.permClaimed = (d.missions.permClaimed || []).slice();
+    }
+    if (d.items) this.items = cleanItems(d.items);
+    if (d.streak) this.streak = cleanStreak(d.streak);
+    if (Array.isArray(d.titles)) this.titles = d.titles.filter((x) => typeof x === "string").slice(0, 40);
+    if (typeof d.title === "string") this.title = d.title.slice(0, 40);
+    if (Array.isArray(d.redeemed)) this.redeemed = d.redeemed.filter((x) => typeof x === "string").slice(0, 200);
+    if (Array.isArray(d.friends)) this.friends = d.friends.filter((x) => typeof x === "string").slice(0, 60);
+    if (d.gifts) this.gifts = cleanGifts(d.gifts);
+    if (Array.isArray(d.claimedDiary)) this.claimedDiary = d.claimedDiary.filter((x) => typeof x === "string");
+    if (typeof d.extraMode === "string") this.extraMode = d.extraMode;
+    if (typeof d.season === "string") this.season = d.season;
+    this.ensurePeriods();
+  },
+  mergeCloud(d = {}) {
+    if (!d || typeof d !== "object") return;
+    const local = this.export();
+    const uni = (a, b) => Array.from(new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]));
+    const maxObj = (a, b) => {
+      const out = {};
+      for (const src of [a || {}, b || {}]) for (const k of Object.keys(src)) out[k] = Math.max(Number(out[k]) || 0, Number(src[k]) || 0);
+      return out;
+    };
+    const merged = Object.assign({}, d);
+    merged.name = d.name || local.name;
+    merged.coupons = Math.max(local.coupons || 0, d.coupons || 0);
+    merged.frags = Math.max(local.frags || 0, d.frags || 0);
+    merged.wins = Math.max(local.wins || 0, d.wins || 0);
+    merged.best = Math.max(local.best || 0, d.best || 0);
+    merged.pity = Math.max(local.pity || 0, d.pity || 0);
+    merged.stats = maxObj(local.stats, d.stats);
+    merged.owned = {};
+    for (const c of CATS) merged.owned[c] = uni(local.owned[c], d.owned && d.owned[c]);
+    merged.tapes = uni(local.tapes, d.tapes);
+    merged.titles = uni(local.titles, d.titles);
+    merged.redeemed = uni(local.redeemed, d.redeemed);
+    merged.friends = uni(local.friends, d.friends);
+    merged.claimedDiary = uni(local.claimedDiary, d.claimedDiary);
+    merged.items = maxObj(local.items, d.items);
+    const ls = local.streak || {}, ds = d.streak || {};
+    merged.streak = (ds.days || 0) > (ls.days || 0) ? ds : ls;
+    merged.equipped = d.equipped || local.equipped;
+    if (d.missions) merged.missions = d.missions;
+    if (d.gifts) merged.gifts = d.gifts;
+    this.applyCloud(merged);
   },
   ensurePeriods() {
     const m = this.missions;
@@ -204,9 +356,10 @@ export function claimMission(scope, id) {
   if (!item || !item.ready || item.claimed) return 0;
   const claimedArr = scope === "daily" ? m.dailyClaimed : scope === "weekly" ? m.weeklyClaimed : m.permClaimed;
   claimedArr.push(id);
-  store.coupons += item.reward;
+  const gained = Math.round(item.reward * rewardMul());
+  store.coupons += gained;
   store.write();
-  return item.reward;
+  return gained;
 }
 
 // ---------------------------- skins / gacha ----------------------------

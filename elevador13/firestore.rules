@@ -38,6 +38,39 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/config/global).data.ban.until > request.time.toMillis());
     }
 
+    // ---------- contas: perfis e nomes unicos ----------
+    match /usernames/{nick} {
+      // leitura publica: o login por nick precisa achar o uid antes do Auth
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nick is string
+        && request.resource.data.nick.size() >= 3
+        && request.resource.data.nick.size() <= 18
+        && request.resource.data.nick.matches('^[A-Za-z0-9_]+$')
+        && request.resource.data.nick.lower() == nick
+        && request.resource.data.keys().hasOnly(['uid', 'nick', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    match /profiles/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow create: if isUser(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.admin == false
+        && request.resource.data.nick is string
+        && request.resource.data.nick.size() >= 3
+        && request.resource.data.nick.size() <= 18;
+      // dono edita o proprio progresso, mas nunca o flag admin, uid ou recuperacao
+      allow update: if isAdmin() || (
+        isUser(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.admin == resource.data.admin
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'admin', 'recoveryEmail'])
+      );
+      allow delete: if isAdmin();
+    }
+
     // ---------- jogadores ----------
     match /players/{uid} {
       allow read: if isUser(uid) || isAdmin();

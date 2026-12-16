@@ -820,6 +820,16 @@ export function initArt() {
   SPR.elevators = THEMES.map((_, i) => elevatorSprite(i));
   SPR.items = {};
   for (const k of ["part", "fuse", "lever", "battery", "pill", "tape"]) SPR.items[k] = itemSprite(k);
+  SPR.glowWarm = makeCanvas(128, 128, (g) => {
+    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    gr.addColorStop(0, "rgba(255,234,180,.82)"); gr.addColorStop(0.4, "rgba(255,218,150,.28)"); gr.addColorStop(1, "rgba(255,214,140,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  });
+  SPR.glowViolet = makeCanvas(128, 128, (g) => {
+    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    gr.addColorStop(0, "rgba(210,170,255,.75)"); gr.addColorStop(0.45, "rgba(160,110,240,.22)"); gr.addColorStop(1, "rgba(140,90,230,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  });
   SPR.humans = [
     getHumanSheet("#C9793F", "#3E4E5E"),
     getHumanSheet("#7FA2BE", "#37475A"),

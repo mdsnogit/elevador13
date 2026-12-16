@@ -6,10 +6,11 @@ import { core, sfx, go, setTyper, focusTyper, blurTyper } from "../core.js";
 import { THEMES, TAPES, BOT_NAMES, DIFFS } from "../horrorData.js";
 import {
   store, SKINS, RARITY, CATS, CAT_LABEL, COST_1, COST_10, COST_FRAG, missionLists, claimableCount, claimMission,
-  gachaSpin, spendCoupons, spendFrags, equipSkin, equippedSkin,
+  gachaSpin, spendCoupons, spendFrags, equipSkin, equippedSkin, fxSummary,
 } from "../progress.js";
 import { NET } from "../horrorNet.js";
-import { initArt, themeBg, SPR, getHumanSheet, HF, ENT_FW, ENT_FH } from "../horrorArt.js";
+import { account, CDXIZZ_EMAIL, CDXIZZ_NICK } from "../account.js";
+import { initArt, themeBg, SPR, getHumanSheet, HF, ENT_FW, ENT_FH, shade } from "../horrorArt.js";
 import { makeSlider, drawSlider, sliderHit, sliderValue, coinIcon, fragIcon, badge, drawUdacLogo, drawVignette } from "../horrorUi.js";
 import { gameScene } from "../horrorGame.js";
 
@@ -161,19 +162,35 @@ function drawWindowScene(ctx, t, dur) {
   ctx.save();
   ctx.translate(px + 240, py + 400); ctx.rotate(sw + 0.04); ctx.translate(-(px + 240), -(py + 400));
   ctx.drawImage(SPR.porter, idleFr * ENT_FW, 0, ENT_FW, ENT_FH, px, py, 500, 500 * 320 / 192);
-  // mao pálida acenando junto ao vidro
-  const wave = Math.sin(t * 7.5) * 0.55;
-  ctx.save(); ctx.translate(wx + ww * 0.84, wy + wh * 0.46); ctx.rotate(-0.5 + wave);
-  ctx.strokeStyle = "#8E877A"; ctx.lineWidth = 20; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(0, 110); ctx.lineTo(0, 18); ctx.stroke();
-  ctx.strokeStyle = "#CBC3B4"; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(0, 108); ctx.lineTo(0, 18); ctx.stroke();
-  ctx.fillStyle = "#CBC3B4"; ctx.beginPath(); ctx.ellipse(0, 0, 24, 22, 0, 0, 7); ctx.fill();
+  // braco ligado ao ombro do porteiro, acenando junto ao vidro
+  const sc = 500 / 192;
+  const sx0 = px + 110 * sc, sy0 = py + 132 * sc;
+  const wave = Math.sin(t * 7.5) * 0.5;
+  const rot = wave * 0.5 - 0.12;
+  const hx = sx0 + 86 + wave * 22, hy = sy0 - 112 + Math.abs(wave) * 12;
+  const ex = sx0 + 38 + wave * 8, ey = sy0 - 26;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // manga (ombro -> cotovelo)
+  ctx.strokeStyle = "#221216"; ctx.lineWidth = 36; ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.quadraticCurveTo(sx0 + 26, sy0 - 10, ex, ey); ctx.stroke();
+  ctx.strokeStyle = "#573038"; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.quadraticCurveTo(sx0 + 28, sy0 - 8, ex, ey); ctx.stroke();
+  ctx.strokeStyle = "rgba(199,154,75,.55)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx0 + 6, sy0 - 10); ctx.quadraticCurveTo(sx0 + 26, sy0 - 18, ex - 4, ey + 2); ctx.stroke();
+  // antebraco descarnado ate o punho
+  const wrx = hx + Math.sin(rot) * 42, wry = hy + Math.cos(rot) * 42;
+  ctx.strokeStyle = "#8E877A"; ctx.lineWidth = 21; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + 22, ey - 42, wrx, wry); ctx.stroke();
+  ctx.strokeStyle = "#CBC3B4"; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(ex + 2, ey - 3); ctx.quadraticCurveTo(ex + 22, ey - 42, wrx, wry); ctx.stroke();
+  // mao palida aberta (ancorada no punho)
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(rot);
+  ctx.fillStyle = "#8E877A"; ctx.beginPath(); ctx.ellipse(0, 10, 21, 24, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#CBC3B4"; ctx.beginPath(); ctx.ellipse(0, 0, 24, 23, 0, 0, 7); ctx.fill();
   for (let i = 0; i < 4; i++) {
-    const a = -0.5 + i * 0.3 + wave * 0.08;
-    ctx.save(); ctx.translate(-16 + i * 11, -14); ctx.rotate(a + 0.15);
+    ctx.save(); ctx.translate(-16 + i * 11, -14); ctx.rotate((i - 1.5) * 0.12);
     ctx.fillStyle = i % 2 ? "#D6CEC0" : "#C2BAAC"; rr(ctx, -5, -54, 11, 60, 5); ctx.fill();
     ctx.fillStyle = "rgba(124,23,25,.6)"; ctx.beginPath(); ctx.ellipse(0, -50, 4, 5, 0, 0, 7); ctx.fill();
     ctx.restore();
   }
+  ctx.strokeStyle = "rgba(124,23,25,.5)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-8, 4); ctx.lineTo(6, 8); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
   ctx.restore();
   ctx.restore();
   // vidro: tinta azulada + reflexos
@@ -272,6 +289,17 @@ export const menuScene = {
     txt(ctx, "ELEVADOR 13", W / 2, ty, 68, "#F7EFE1", { align: "center", font: F.d, weight: 700, shadow: "rgba(0,0,0,.8)", shadowY: 4 });
     const sy = dropY(142, 0.12, t, -100);
     txt(ctx, "O ULTIMO ANDAR — terror cooperativo ate 4 jogadores", W / 2, sy, 17, "#E8A33D", { align: "center", weight: 800, shadow: "rgba(0,0,0,.7)", shadowY: 2 });
+    // conta no topo esquerdo
+    if (t > 0.75) {
+      const label = account.logged ? account.nick + (account.isAdmin() ? " • ADMIN" : "") : "ENTRAR / CRIAR CONTA";
+      panel(ctx, 24, 20, 310, 42, { r: 21, fill: "rgba(12,9,16,.82)", shadow: false, stroke: account.isAdmin() ? "rgba(232,163,61,.8)" : "rgba(255,255,255,.18)" });
+      txt(ctx, label, 42, 47, 14, account.logged ? "#F7EFE1" : "#E8A33D", { weight: 800 });
+      ui.zone(24, 20, 310, 42, () => { sfx.click(); go("account", { from: "menu" }); }, { silent: true });
+    }
+    // extras no topo
+    if (t > 0.75) {
+      hbtn(ctx, "EXTRAS", 520, 20, 170, 42, "#4A3A5E", () => { sfx.click(); go("extras"); }, { size: 14, r: 21 });
+    }
     // moedas no topo direito
     if (t > 0.75) {
       panel(ctx, 976, 20, 132, 42, { r: 21, fill: "rgba(12,9,16,.82)", shadow: false, stroke: "rgba(232,163,61,.35)" });
@@ -320,6 +348,100 @@ export const menuScene = {
     if (t > 0.9) {
       txt(ctx, `Andar max: ${store.best || 0}  |  Fugas: ${store.wins || 0}  |  Fitas: ${store.tapes.length}/6  |  ${store.name}`, W / 2, H - 14, 13, "rgba(247,239,225,.55)", { align: "center", weight: 700 });
     }
+  },
+};
+
+// ============================= conta =============================
+export const accountScene = {
+  enter(p = {}) {
+    initArt(); blurTyper();
+    this.mode = p.mode === "signup" ? "signup" : p.mode === "recover" ? "recover" : "login";
+    this.returnScene = p.from || "menu";
+    this.field = null; this.nick = account.nick || store.name || ""; this.pass = ""; this.pass2 = ""; this.email = "";
+    this.msg = ""; this.busy = false;
+    this.focus("nick");
+  },
+  leave() { blurTyper(); },
+  focus(key) {
+    this.field = key;
+    const rects = {
+      nick: { x: 440, y: 236, w: 400, h: 48 },
+      pass: { x: 440, y: 302, w: 400, h: 48 },
+      pass2: { x: 440, y: 368, w: 400, h: 48 },
+      email: { x: 440, y: 434, w: 400, h: 48 },
+    };
+    const values = { nick: this.nick, pass: this.pass, pass2: this.pass2, email: this.email };
+    setTyper({
+      value: values[key] || "",
+      placeholder: key === "nick" ? "Nick (3 a 18)" : key === "email" ? "E-mail de recuperacao" : "Senha (min. 6)",
+      rect: rects[key],
+      onInput: (v) => {
+        if (key === "nick") this.nick = v.replace(/[^A-Za-z0-9_]/g, "").slice(0, 18);
+        else if (key === "email") this.email = v.slice(0, 80);
+        else if (key === "pass2") this.pass2 = v.slice(0, 64);
+        else this.pass = v.slice(0, 64);
+      },
+      onEnter: () => { this.field = null; blurTyper(); this.submit(); },
+    });
+    const el = document.getElementById("typer");
+    if (el) el.type = key === "pass" || key === "pass2" ? "password" : "text";
+    focusTyper();
+  },
+  async submit() {
+    if (this.busy) return;
+    this.busy = true; this.msg = "Conectando...";
+    let r;
+    if (this.mode === "recover") r = await account.recoverCdxizz(this.pass, this.pass2);
+    else if (this.mode === "signup") r = await account.signup(this.nick, this.pass, this.pass2, this.email);
+    else r = await account.login(this.nick, this.pass);
+    this.busy = false;
+    this.msg = r.ok ? (r.message || "Pronto. Conta " + account.nick + " conectada.") : (r.error || "Falha.");
+    if (r.ok) {
+      sfx.ok();
+      if (this.mode !== "recover") setTimeout(() => go(this.returnScene, this.returnScene === "lobby" ? { mode: "offline" } : {}), 350);
+    } else sfx.error();
+  },
+  draw(ctx) {
+    corridorBg(ctx, core.t);
+    ctx.fillStyle = "rgba(8,5,12,.68)"; ctx.fillRect(0, 0, W, H);
+    bigTitle(ctx, "CONTA", "entre com nick e senha; o cdxizz e o admin do hotel");
+    const tabs = [["ENTRAR", "login"], ["CRIAR CONTA", "signup"], ["RECUPERAR CDXIZZ", "recover"]];
+    tabs.forEach(([label, mode], i) => {
+      const x = 300 + i * 230;
+      hbtn(ctx, label, x, 166, 220, 44, this.mode === mode ? "#E8A33D" : "rgba(24,19,30,.88)", () => {
+        this.mode = mode; this.msg = ""; sfx.click(); this.focus(mode === "recover" ? "pass" : "nick");
+      }, { size: 13, r: 12 });
+    });
+    panel(ctx, 390, 214, 500, 340, { r: 18, fill: "rgba(16,12,20,.94)", stroke: "rgba(232,163,61,.35)" });
+    const field = (key, y, label, value, secret = false) => {
+      txt(ctx, label, 440, y - 9, 11, "#E8A33D", { weight: 800 });
+      panel(ctx, 440, y, 400, 48, { r: 12, fill: "rgba(255,253,248,.95)", stroke: this.field === key ? "#E8A33D" : "rgba(91,58,37,.22)", lw: this.field === key ? 3 : 2 });
+      txt(ctx, secret ? "•".repeat(Math.min(20, (value || "").length)) : (value || "toque para digitar"), 462, y + 32, 17, value ? "#4A3428" : "#A78B75", { weight: 700 });
+      ui.zone(440, y, 400, 48, () => this.focus(key), { silent: true });
+    };
+    if (this.mode === "recover") {
+      txt(ctx, "Recuperacao do cdxizz", W / 2, 252, 22, "#F7EFE1", { align: "center", weight: 800 });
+      wrap(ctx, "No modo Firebase o link vai para " + CDXIZZ_EMAIL + ". No modo local a senha deste aparelho e trocada.", W / 2 - 200, 282, 400, 12, 18, "rgba(247,239,225,.65)", { align: "center", weight: 600 });
+      field("pass", 330, "NOVA SENHA", this.pass, true);
+      field("pass2", 396, "CONFIRMAR SENHA", this.pass2, true);
+    } else {
+      field("nick", 236, "NICK", this.nick);
+      field("pass", 302, "SENHA", this.pass, true);
+      if (this.mode === "signup") {
+        field("pass2", 368, "CONFIRMAR SENHA", this.pass2, true);
+        field("email", 434, "E-MAIL (OBRIGATORIO SO PARA CDXIZZ)", this.email);
+      }
+    }
+    const by = this.mode === "signup" ? 500 : 420;
+    if (this.mode !== "recover") {
+      hbtn(ctx, this.mode === "signup" ? "CRIAR E ENTRAR" : "ENTRAR", W / 2 - 150, by, 300, 52, this.busy ? "#4A423E" : "#6F9A66", () => this.submit(), { size: 17, disabled: this.busy });
+    } else {
+      hbtn(ctx, "RECUPERAR", W / 2 - 150, 470, 300, 52, this.busy ? "#4A423E" : "#6F9A66", () => this.submit(), { size: 17, disabled: this.busy });
+    }
+    if (this.msg) wrap(ctx, this.msg, 430, 574, 420, 13, 18, this.msg.startsWith("Pronto") || this.msg.includes("Enviamos") || this.msg.includes("alterada") ? "#A8C8A0" : "#E8836F", { align: "center", weight: 700 });
+    if (account.logged) txt(ctx, "Conectado como " + account.nick + (account.isAdmin() ? "  •  ADMIN" : "") + (account.cloud ? "  •  nuvem" : "  •  local"), W / 2, 612, 13, "#E8A33D", { align: "center", weight: 800 });
+    hbtn(ctx, "VOLTAR", 40, 636, 180, 50, "#4A423E", () => { sfx.click(); go(this.returnScene, this.returnScene === "lobby" ? { mode: "offline" } : {}); }, { size: 15 });
+    if (account.logged) hbtn(ctx, "SAIR DA CONTA", W - 220, 636, 180, 50, "#8E3B2C", () => { account.logout(); sfx.click(); }, { size: 14 });
   },
 };
 
@@ -545,6 +667,7 @@ export const rouletteScene = {
       }
       if (have) ui.zone(x, y, 158, 54, () => {
         if (store.equipped[cat] !== it.id) { equipSkin(cat, it.id); sfx.ding(); }
+        this.msg = it.n + ": " + fxSummary(cat, it.id);
       }, { silent: true });
     });
     // painel central: giros
@@ -562,9 +685,10 @@ export const rouletteScene = {
     const feat = equippedSkin(cat);
     panel(ctx, 428, 338, 318, 130, { r: 14, fill: "rgba(255,253,248,.05)", shadow: false, stroke: "rgba(255,255,255,.1)" });
     drawSkinPreview(ctx, cat, feat, 480, 403, cat === "personagem" ? 0.5 : 0.42);
-    txt(ctx, "EQUIPADO", 548, 386, 11, "rgba(232,163,61,.8)", { weight: 800 });
-    txt(ctx, feat.n, 548, 410, 18, "#F7EFE1", { weight: 800 });
-    txt(ctx, RARITY[feat.r].n, 548, 432, 13, RARITY[feat.r].color, { weight: 800 });
+    txt(ctx, "EQUIPADO", 548, 374, 11, "rgba(232,163,61,.8)", { weight: 800 });
+    txt(ctx, feat.n, 548, 396, 18, "#F7EFE1", { weight: 800 });
+    txt(ctx, RARITY[feat.r].n, 548, 416, 13, RARITY[feat.r].color, { weight: 800 });
+    wrap(ctx, fxSummary(cat, feat.id), 548, 436, 186, 10, 13, "#A8C8A0", { weight: 700 });
     // botoes
     const can1 = store.coupons >= COST_1;
     const can10 = store.coupons >= COST_10;
@@ -660,10 +784,14 @@ export const lobbyScene = {
     this.status = this.mode === "offline" ? "Offline: bots completam o grupo ate 4." : "Online: crie ou entre numa sala. Precisa de internet.";
     this.busy = false;
     NET.onLobby = () => { this.refresh(); };
+    NET.onStart = (d) => {
+      if (this.mode !== "online") return;
+      go("game", { mode: "online", host: false, seed: d.seed, floor: d.floor || 1, diff: d.diff, roster: d.roster, extra: d.extra });
+    };
     this.refresh();
     this.focusField("name");
   },
-  leave() { blurTyper(); NET.onLobby = null; },
+  leave() { blurTyper(); NET.onLobby = null; NET.onStart = null; },
   refresh() { this.statusTick = Date.now(); },
   focusField(key) {
     this.field = key;
@@ -701,15 +829,15 @@ export const lobbyScene = {
   startGame() {
     if (this.mode === "offline") {
       sfx.ding();
-      go("game", { mode: "offline", diff: store.diff });
+      go("game", { mode: "offline", diff: store.diff, extra: store.extraMode });
       return;
     }
     if (!NET.isHost) { this.status = "Espera o host iniciar."; return; }
     if (!NET.ready) { this.status = "Sala ainda conectando..."; return; }
     const seed = (Math.random() * 1e9) | 0;
-    NET.sendAll({ t: "start", seed, floor: 1, roster: NET.roster, diff: store.diff });
+    NET.sendAll({ t: "start", seed, floor: 1, roster: NET.roster, diff: store.diff, extra: store.extraMode });
     sfx.ding();
-    go("game", { mode: "online", host: true, seed, floor: 1, diff: store.diff, roster: NET.roster.slice() });
+    go("game", { mode: "online", host: true, seed, floor: 1, diff: store.diff, roster: NET.roster.slice(), extra: store.extraMode });
   },
   draw(ctx) {
     corridorBg(ctx, core.t);
@@ -741,7 +869,10 @@ export const lobbyScene = {
       txt(ctx, sub, x + 95, y + 66, 12, "rgba(232,163,61,.8)", { align: "center", weight: 700 });
     }
     const diffY = this.mode === "online" ? 546 : 406;
-    hbtn(ctx, "DIFICULDADE: " + DIFFS[store.diff].n.toUpperCase(), 380, diffY, 520, 46, "#5B4A5E", () => { store.diff = (store.diff + 1) % DIFFS.length; store.write(); sfx.click(); }, { size: 15 });
+    const MODES = [["normal", "CLASSICO"], ["sem_saida", "SEM SAIDA"], ["andar13", "ANDAR 13 INFINITO"], ["abuso", "ABUSO / CAOS"]];
+    const modeIdx = Math.max(0, MODES.findIndex(([id]) => id === store.extraMode));
+    hbtn(ctx, "DIFICULDADE: " + DIFFS[store.diff].n.toUpperCase(), 220, diffY, 360, 46, "#5B4A5E", () => { store.diff = (store.diff + 1) % DIFFS.length; store.write(); sfx.click(); }, { size: 14 });
+    hbtn(ctx, "MODO: " + MODES[modeIdx][1], 600, diffY, 360, 46, "#4A3A5E", () => { store.extraMode = MODES[(modeIdx + 1) % MODES.length][0]; store.write(); sfx.click(); }, { size: 14 });
     hbtn(ctx, this.mode === "online" && !NET.isHost ? "AGUARDANDO HOST..." : "PRONTO — ENTRAR NO ELEVADOR", 340, diffY + 58, 600, 62, "#6F9A66", () => this.startGame(), { size: 17 });
     hbtn(ctx, "VOLTAR", 60, 636, 170, 50, "#4A423E", () => { NET.destroy(); blurTyper(); go("menu"); }, { size: 15 });
     txt(ctx, "FOV " + store.fov + "°  |  Sensibilidade " + Number(store.sens).toFixed(2) + "x  |  ajuste no menu e no pause", W / 2, H - 16, 12, "rgba(247,239,225,.4)", { align: "center", weight: 600 });

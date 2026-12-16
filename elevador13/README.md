@@ -6,7 +6,8 @@ Terror cooperativo 2.5D (raycast em Canvas 2D) para ate 4 jogadores. Voce e um t
 
 - **Offline (bots)**: voce + 3 bots de IA completam o grupo ate 4. Sem internet.
 - **Online (sala 4P)**: o host cria a sala e mostra um codigo de 6 letras/numeros. Os outros jogadores abrem o jogo, vao em ONLINE, digitam o codigo e entram. O host toca em PRONTO para iniciar. Conexao P2P via PeerJS/WebRTC; o host simula a entidade e os bots e sincroniza posicoes, itens e andares.
-- **Dificuldade**: Normal, Pesadelo ou Sem Saida, escolhida no lobby.
+- **Dificuldade**: Normal, Pesadelo ou Pesadelo Extremo, escolhida no lobby.
+- **Modos extras** (lobby): Classico, Sem Saida (sobreviva 3 minutos), Andar 13 Infinito e Abuso/Caos (eventos acelerados).
 
 ## Controles (paisagem)
 
@@ -31,6 +32,13 @@ Terror cooperativo 2.5D (raycast em Canvas 2D) para ate 4 jogadores. Voce e um t
 - **Roleta do 13**: Personagens, Lanternas e Luvas nas raridades Comum, Rara, Epica e Lendaria. Duplicatas viram fragmentos (100 = 1 giro). Pity garante Rara+ a cada 10 giros. Giros de 1x (100 Cupons) e 10x (900 Cupons).
 - **Intro cinematica**: logo Udac Games, drone sobre o hotel e o Porteiro acenando na janela. Completa na primeira vez, curta depois (toque para pular).
 - **Progressao**: 6 andares ate o amanhecer. Save local (`elevador13_horror_v3`) guarda nome, sensibilidade, FOV, andares, cupons, fragmentos, skins e fitas.
+
+## Contas, extras e admin
+
+- **Conta**: nick unico (3-18 letras/numeros/_), senha minima 6. O nick `cdxizz` e reservado e usa um e-mail de recuperacao dedicado (definido em `www/src/account.js`).
+- **Nuvem**: com `firebaseConfig` preenchido em `www/config.js`, contas usam Firebase Auth + Firestore (`usernames/{nick}` e `profiles/{uid}`). Sem config, tudo funciona local no aparelho.
+- **Admin**: o botao ADMIN aparece na partida e abre o painel (eventos, porteiro, partida, contas, caos e auditoria). No modo local, `cdxizz` e admin. Na nuvem, a autoridade vem do documento `admins/{uid}` criado no console do Firebase; nunca apenas do nick.
+- **Extras** (botao EXTRAS no menu): login diario com streak, conquistas/titulos, loja de consumiveis, codigos de resgate, amigos/presentes, ranking local, temporada, diario/bestiario e eventos globais por horario.
 
 ## Build do APK
 
