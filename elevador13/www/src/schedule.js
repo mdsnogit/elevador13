@@ -6,7 +6,7 @@ export function eventWindow(d = new Date()) {
   const end = (hh) => { const e = new Date(d); e.setHours(hh, 0, 0, 0); if (e <= d) e.setDate(e.getDate() + 1); return e; };
   const weekend = wd === 5 || wd === 6 || wd === 0;
   if (weekend && h >= 20 && h < 23) {
-    return { id: "blood_moon", n: "LUA DE SANGUE", desc: "+30% cupons • porteiro +15% velocidade", bonus: 1.3, speed: 1.15, until: end(23) };
+    return { id: "blood_moon", n: "LUA DE SANGUE", desc: "+30% cupons • porteira +15% velocidade", bonus: 1.3, speed: 1.15, until: end(23) };
   }
   if (h >= 19 && h < 22) {
     return { id: "rush", n: "HORA DO RUSH", desc: "+50% cupons em missões e resgates", bonus: 1.5, speed: 1, until: end(22) };
@@ -35,7 +35,7 @@ export function nextGlobalEvent(d = new Date()) {
   let next = { id: "rush", n: "HORA DO RUSH", desc: "+50% cupons" };
   if (n.getHours() === 22) {
     const day = n.getDay();
-    if (day === 5 || day === 6 || day === 0) next = { id: "blood_moon", n: "LUA DE SANGUE", desc: "+30% cupons • porteiro +15% velocidade" };
+    if (day === 5 || day === 6 || day === 0) next = { id: "blood_moon", n: "LUA DE SANGUE", desc: "+30% cupons • porteira +15% velocidade" };
     else next = { id: "madrugada", n: "MADRUGADA DO 13", desc: "+20% cupons" };
   }
   return { ...next, at: n, active: false };

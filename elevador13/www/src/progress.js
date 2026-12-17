@@ -46,7 +46,7 @@ export const SKINS = {
     { id: "g_couro", n: "Couro Preto", r: 2, c1: "#2E2A33", c2: "#5B4A5E" },
     { id: "g_ouro", n: "Fio de Ouro", r: 2, c1: "#E8A33D", c2: "#7A4E1E" },
     { id: "g_sangue", n: "Manchadas", r: 3, c1: "#8E2F2A", c2: "#2E1A1A" },
-    { id: "g_sobra", n: "Do Porteiro", r: 3, c1: "#3A443E", c2: "#E8836F" },
+    { id: "g_sobra", n: "Da Porteira", r: 3, c1: "#3A443E", c2: "#E8836F" },
   ],
 };
 
@@ -64,7 +64,7 @@ export const SKIN_FX = {
   p_medico: { revive: 0.62, speed: 0.95, label: "+38% revive • -5% velocidade" },
   p_bombeiro: { blackout: true, battery: 0.92, speed: 0.94, label: "Luz no apagao • -6% velocidade" },
   p_hospede13: { stun: 0.5, pulseCost: 0.9, sanity: 1.2, label: "+0,5s PULSO • -20% sanidade" },
-  p_porteiro: { catch: 0.78, battery: 1.22, sanity: 1.1, label: "-22% alcance dele • -22% bateria" },
+  p_porteiro: { catch: 0.78, battery: 1.22, sanity: 1.1, label: "-22% alcance dela • -22% bateria" },
   p_dourado: { speed: 1.06, battery: 1.24, sanity: 1.14, label: "+6% velocidade • -24% bateria e -14% sanidade" },
   l_velha: { label: "feixe equilibrado" },
   l_aco: { battery: 0.9, label: "+10% bateria • feixe frio" },
@@ -98,7 +98,7 @@ export function fxSummary(cat, id) {
 // ---------------------------- missoes ----------------------------
 export const DAILY_POOL = [
   { id: "d_parts", text: "Pegue 3 peças, fusíveis ou alavancas", stat: "partsTaken", target: 3, reward: 60 },
-  { id: "d_stun", text: "Atordoe o porteiro 1 vez com o PULSO", stat: "stuns", target: 1, reward: 70 },
+  { id: "d_stun", text: "Atordoe a porteira 1 vez com o PULSO", stat: "stuns", target: 1, reward: 70 },
   { id: "d_survive", text: "Sobreviva 120s dentro dos andares", stat: "survive", target: 120, reward: 60 },
   { id: "d_tape", text: "Ache 1 fita VHS escondida", stat: "tapes", target: 1, reward: 80 },
   { id: "d_floor", text: "Saia de 1 andar pelo elevador", stat: "floorsCleared", target: 1, reward: 80 },
@@ -106,7 +106,7 @@ export const DAILY_POOL = [
 ];
 export const WEEKLY_POOL = [
   { id: "w_floor", text: "Saia de 5 andares pelo elevador", stat: "floorsCleared", target: 5, reward: 250 },
-  { id: "w_stun", text: "Atordoe o porteiro 4 vezes", stat: "stuns", target: 4, reward: 260 },
+  { id: "w_stun", text: "Atordoe a porteira 4 vezes", stat: "stuns", target: 4, reward: 260 },
   { id: "w_dawn", text: "Chegue ao amanhecer 1 vez", stat: "dawns", target: 1, reward: 350 },
   { id: "w_tape", text: "Ache 2 fitas VHS", stat: "tapes", target: 2, reward: 220 },
   { id: "w_parts", text: "Instale 12 peças, fusíveis ou alavancas", stat: "partsInstalled", target: 12, reward: 240 },
@@ -114,7 +114,7 @@ export const WEEKLY_POOL = [
 export const PERM_MISSIONS = [
   { id: "p_dawn", text: "Chegue ao amanhecer pela primeira vez", stat: "dawns", target: 1, reward: 500 },
   { id: "p_f13", text: "Complete o ANDAR 13", stat: "floor13", target: 1, reward: 400 },
-  { id: "p_stuns", text: "Atordoe o porteiro 20 vezes", stat: "stuns", target: 20, reward: 400 },
+  { id: "p_stuns", text: "Atordoe a porteira 20 vezes", stat: "stuns", target: 20, reward: 400 },
   { id: "p_tapes", text: "Ache as 6 fitas VHS", stat: "tapes", target: 6, reward: 500 },
   { id: "p_install", text: "Instale 40 peças, fusíveis ou alavancas", stat: "partsInstalled", target: 40, reward: 350 },
   { id: "p_time", text: "Jogue 30 minutos no total", stat: "survive", target: 1800, reward: 300 },

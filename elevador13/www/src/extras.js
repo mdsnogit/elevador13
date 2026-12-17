@@ -33,7 +33,7 @@ export function claimDaily() {
 const ACHS = [
   { id: "first_escape", text: "Fuja do hotel pela primeira vez", stat: "dawns", target: 1, reward: 200, title: "Hospede Sobrevivente" },
   { id: "floor13", text: "Chegue ao ANDAR 13", stat: "floor13", target: 1, reward: 250, title: "Visitante do 13" },
-  { id: "stunner", text: "Atordoe o Porteiro 25 vezes", stat: "stuns", target: 25, reward: 300, title: "Cacador de Porteiro" },
+  { id: "stunner", text: "Atordoe a Porteira 25 vezes", stat: "stuns", target: 25, reward: 300, title: "Cacador da Porteira" },
   { id: "mechanic", text: "Instale 40 pecas no elevador", stat: "partsInstalled", target: 40, reward: 350, title: "Mecanico do Elevador" },
   { id: "collector", text: "Colete 3 fitas VHS", stat: "tapes", target: 3, reward: 300, title: "Arquivista do Hotel" },
   { id: "veteran", text: "Sobreviva 30 minutos no total", stat: "survive", target: 1800, reward: 300, title: "Turno da Madrugada" },
@@ -148,7 +148,7 @@ export function localRanking() {
 
 // ---------------- diario / bestiario ----------------
 export const BESTIARY = [
-  { id: "porteiro", n: "O Porteiro", text: "Sorri torto, acena na janela e nunca dorme. O PULSO o congela; a luz o irrita." },
+  { id: "porteiro", n: "A Porteira", text: "Sorri torto, acena na janela e nunca dorme. O PULSO a congela; a luz a irrita." },
   { id: "andar13", n: "ANDAR 13", text: "Nao obedece regras. Quem sobe nao desce igual. A saida e o elevador 13." },
   { id: "hospedes", n: "Hospedes", text: "Batidas em todos os quartos, sempre tres. Ninguem atende. Ninguem ousa." },
   { id: "valssa", n: "A Valsa", text: "Toca sozinha. Enquanto ela sobe, ele gira mais rapido." },

@@ -170,21 +170,23 @@ function drawWindowScene(ctx, t, dur) {
   const hx = sx0 + 86 + wave * 22, hy = sy0 - 112 + Math.abs(wave) * 12;
   const ex = sx0 + 38 + wave * 8, ey = sy0 - 26;
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  // manga (ombro -> cotovelo)
-  ctx.strokeStyle = "#221216"; ctx.lineWidth = 36; ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.quadraticCurveTo(sx0 + 26, sy0 - 10, ex, ey); ctx.stroke();
-  ctx.strokeStyle = "#573038"; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.quadraticCurveTo(sx0 + 28, sy0 - 8, ex, ey); ctx.stroke();
-  ctx.strokeStyle = "rgba(199,154,75,.55)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx0 + 6, sy0 - 10); ctx.quadraticCurveTo(sx0 + 26, sy0 - 18, ex - 4, ey + 2); ctx.stroke();
-  // antebraco descarnado ate o punho
+  // braco nu (ombro -> cotovelo) com alca azul da blusa
+  ctx.strokeStyle = "#3A241D"; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.quadraticCurveTo(sx0 + 26, sy0 - 10, ex, ey); ctx.stroke();
+  ctx.strokeStyle = "#7C5341"; ctx.lineWidth = 21; ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.quadraticCurveTo(sx0 + 28, sy0 - 8, ex, ey); ctx.stroke();
+  ctx.strokeStyle = "rgba(46,76,158,.85)"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(sx0 + 4, sy0 - 11); ctx.quadraticCurveTo(sx0 + 24, sy0 - 18, ex - 6, ey + 1); ctx.stroke();
+  // antebraco ate o punho
   const wrx = hx + Math.sin(rot) * 42, wry = hy + Math.cos(rot) * 42;
-  ctx.strokeStyle = "#8E877A"; ctx.lineWidth = 21; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + 22, ey - 42, wrx, wry); ctx.stroke();
-  ctx.strokeStyle = "#CBC3B4"; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(ex + 2, ey - 3); ctx.quadraticCurveTo(ex + 22, ey - 42, wrx, wry); ctx.stroke();
-  // mao palida aberta (ancorada no punho)
+  ctx.strokeStyle = "#3E2821"; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + 22, ey - 42, wrx, wry); ctx.stroke();
+  ctx.strokeStyle = "#7C5341"; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(ex + 2, ey - 3); ctx.quadraticCurveTo(ex + 22, ey - 42, wrx, wry); ctx.stroke();
+  ctx.strokeStyle = "rgba(124,23,25,.5)"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(ex + 8, ey - 10); ctx.lineTo(ex + 16, ey - 30); ctx.stroke();
+  // mao aberta (ancorada no punho)
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(rot);
-  ctx.fillStyle = "#8E877A"; ctx.beginPath(); ctx.ellipse(0, 10, 21, 24, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = "#CBC3B4"; ctx.beginPath(); ctx.ellipse(0, 0, 24, 23, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#4B3127"; ctx.beginPath(); ctx.ellipse(0, 10, 21, 24, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#7C5341"; ctx.beginPath(); ctx.ellipse(0, 0, 24, 23, 0, 0, 7); ctx.fill();
   for (let i = 0; i < 4; i++) {
     ctx.save(); ctx.translate(-16 + i * 11, -14); ctx.rotate((i - 1.5) * 0.12);
-    ctx.fillStyle = i % 2 ? "#D6CEC0" : "#C2BAAC"; rr(ctx, -5, -54, 11, 60, 5); ctx.fill();
+    ctx.fillStyle = i % 2 ? "#8F6551" : "#7C5341"; rr(ctx, -5, -54, 11, 60, 5); ctx.fill();
+    ctx.fillStyle = "rgba(20,12,12,.85)"; rr(ctx, -3, -64, 5, 12, 2); ctx.fill();
     ctx.fillStyle = "rgba(124,23,25,.6)"; ctx.beginPath(); ctx.ellipse(0, -50, 4, 5, 0, 0, 7); ctx.fill();
     ctx.restore();
   }
@@ -211,7 +213,7 @@ function drawWindowScene(ctx, t, dur) {
   // texto
   const ta = clamp(t / 0.5, 0, 1);
   ctx.globalAlpha = ta;
-  txt(ctx, "Ele ainda acena para quem chega.", W / 2, H - 42, 21, "rgba(247,239,225,.88)", { align: "center", weight: 700, shadow: "rgba(0,0,0,.85)", shadowY: 2 });
+  txt(ctx, "Ela ainda acena para quem chega.", W / 2, H - 42, 21, "rgba(247,239,225,.88)", { align: "center", weight: 700, shadow: "rgba(0,0,0,.85)", shadowY: 2 });
   ctx.globalAlpha = 1;
 }
 export const introScene = {
@@ -726,19 +728,19 @@ export const howScene = {
   draw(ctx) {
     corridorBg(ctx, core.t);
     ctx.fillStyle = "rgba(8,5,12,.62)"; ctx.fillRect(0, 0, W, H);
-    bigTitle(ctx, "COMO JOGAR", "repare o elevador, esconda-se do Porteiro e suba os 6 andares");
+    bigTitle(ctx, "COMO JOGAR", "repare o elevador, esconda-se da Porteira e suba os 6 andares");
     panel(ctx, 130, 170, 1020, 452, { r: 20, fill: "rgba(18,14,22,.93)", stroke: "rgba(232,163,61,.3)" });
     const lines = [
       ["Stick esquerdo", "analogico: anda para qualquer lado (Shift corre no teclado)"],
       ["Arraste o direito", "gira a camera com inercia; cima/baixo inclina ate 15°"],
-      ["PULSO", "segure 1s: gasta 30% da bateria; congela ele por 4s (+1s lendaria)"],
+      ["PULSO", "segure 1s: gasta 30% da bateria; congela ela por 4s (+1s lendaria)"],
       ["PULSO em combo", "dois pulsos em ate 2s = 6s congelado; depois fica IMUNE por 10s"],
       ["Correr / Agachar", "correr acelera e faz barulho; agachar poupa sanidade e bateria"],
       ["Lanterna", "gasta bateria; pilhas recarregam 100%; no apagao ela falha"],
       ["Interagir", "pega pecas, instala no elevador, revive caidos e usa o armario"],
-      ["Armario", "esconda-se para o Porteiro perder seu rastro; saia com INTERAGIR"],
-      ["Gritar", "chama a atencao dele para voce"],
-      ["Sanidade", "cai no escuro e perto dele. Zero = REWIND: recomeca o andar"],
+      ["Armario", "esconda-se para a Porteira perder seu rastro; saia com INTERAGIR"],
+      ["Gritar", "chama a atencao dela para voce"],
+      ["Sanidade", "cai no escuro e perto dela. Zero = REWIND: recomeca o andar"],
       ["6 andares", "Terreo, Lavanderia, Hospedes, Cozinha, Salao e ANDAR 13"],
       ["Fitas VHS", "6 fitas escondidas contam a historia do hotel; ficam salvas"],
       ["Online", "crie a sala, passe o codigo e o host inicia a partida"],
@@ -762,7 +764,7 @@ export const creditsScene = {
     const rows = [
       ["UDAC GAMES", "direcao, arte procedural e game design"],
       ["Canvas 2D raycast", "perspectiva 2.5D pseudo-3D com 320 colunas"],
-      ["Sprites procedurais", "Porteiro, hospedes, maos em 1a pessoa e texturas geradas em canvas"],
+      ["Sprites procedurais", "Porteira, hospedes, maos em 1a pessoa e texturas geradas em canvas"],
       ["PeerJS / WebRTC", "sala online 4P sem servidor proprio"],
       ["Web Audio", "ambiente, batimento cardiaco e sustos sintetizados"],
       ["Zé do Motor", "ainda preso no andar 13"],

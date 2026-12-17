@@ -40,7 +40,7 @@ export const THEMES = [
   {
     name: "Cozinha",
     sub: "algo ferve no escuro",
-    rule: "creak", ruleDesc: "O piso range: correr atrai o porteiro de longe.",
+    rule: "creak", ruleDesc: "O piso range: correr atrai a porteira de longe.",
     style: "checker",
     wallA: "#6E7A63", wallB: "#4A5644", trim: "#2E362B", accent: "#F2C063",
     door: "#5E5A4C", metal: "#B8B8A8",
@@ -71,17 +71,17 @@ export const THEMES = [
     sky: ["#120A10", "#2A141C"], floor: ["#1C0E12", "#080405"],
     fogRgb: "6,2,5", fog: [3, 7.5, 0.9],
     maps: [2, 3, 1, 0],
-    obj: { type: "parts", count: 4, kind: "part", label: "PEÇAS", names: ["Núcleo do 13", "Corrente Quebrada", "Selo do Porteiro", "Chave do 13"] },
+    obj: { type: "parts", count: 4, kind: "part", label: "PEÇAS", names: ["Núcleo do 13", "Corrente Quebrada", "Selo da Porteira", "Chave do 13"] },
   },
 ];
 
 export const TAPES = [
-  { id: "t1", title: "FITA 01 — O TURNO", text: "O gerente mandou fechar o hotel às 23h. O porteiro disse que o 13 ainda tinha hóspedes esperando. Ninguém subiu com ele." },
+  { id: "t1", title: "FITA 01 — O TURNO", text: "O gerente mandou fechar o hotel às 23h. A porteira disse que o 13 ainda tinha hóspedes esperando. Ninguém subiu com ela." },
   { id: "t2", title: "FITA 02 — LENÇÓIS", text: "As máquinas lavavam sangue que não era do hotel. No dia seguinte, os lençóis voltavam dobrados e manchados de novo." },
-  { id: "t3", title: "FITA 03 — HÓSPEDE 13", text: "Batidas em todos os quartos, sempre três. Quando a porta 13 abriu, a câmera só gravou um homem de perfil, sorrindo torto." },
+  { id: "t3", title: "FITA 03 — HÓSPEDE 13", text: "Batidas em todos os quartos, sempre três. Quando a porta 13 abriu, a câmera só gravou uma mulher de perfil, sorrindo torto." },
   { id: "t4", title: "FITA 04 — JANTAR", text: "O cozinheiro serviu 12 pratos. Só havia 11 hóspedes. A décima segunda cadeira estava molhada de sangue." },
-  { id: "t5", title: "FITA 05 — A VALSA", text: "A música começou à meia-noite. Todos dançavam em círculo. No centro, o porteiro girava devagar... e ninguém ousava olhar para trás." },
-  { id: "t6", title: "FITA 06 — O ÚLTIMO ANDAR", text: "Tem uma saída pelo elevador 13. Ele acena da janela toda noite. Ainda está esperando alguém para trocar de lugar." },
+  { id: "t5", title: "FITA 05 — A VALSA", text: "A música começou à meia-noite. Todos dançavam em círculo. No centro, a porteira girava devagar... e ninguém ousava olhar para trás." },
+  { id: "t6", title: "FITA 06 — O ÚLTIMO ANDAR", text: "Tem uma saída pelo elevador 13. Ela acena da janela toda noite. Ainda está esperando alguém para trocar de lugar." },
 ];
 
 // 18 colunas x 15 linhas. # parede, . chão, E elevador, D porta (sólida), H armário (sólido, esconderijo)

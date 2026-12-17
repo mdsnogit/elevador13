@@ -167,7 +167,7 @@ export const gameScene = {
       this.toast("SEM SAIDA: sobreviva 3 minutos. O elevador nao abre.");
     } else if (this.extraMode === "abuso") {
       this.chaosMode = true; this.eventT = 2;
-      this.toast("ABUSO / CAOS: eventos acelerados e o porteiro nao perdoa.");
+      this.toast("ABUSO / CAOS: eventos acelerados e a porteira nao perdoa.");
     }
     this.applyConsumables();
     if (this.online && NET.isHost) this.toast("Voce e o host. Boa cacada... para ele.");
@@ -577,7 +577,7 @@ export const gameScene = {
     bumpStat("stuns", 1);
   },
   pulseResultToast(dur, combo) {
-    if (dur) { this.toast("PULSO! " + (combo ? "Dois pulsos: " : "") + "ele congela por " + dur + "s."); sfx.ding(); }
+    if (dur) { this.toast("PULSO! " + (combo ? "Dois pulsos: " : "") + "ela congela por " + dur + "s."); sfx.ding(); }
     else this.toast("Ele resistiu ao pulso.");
   },
   applyPulseEntity(fromId, bonus = 0) {
@@ -1727,18 +1727,18 @@ export const gameScene = {
     else if (cmd === "waltz") { this.musicOn = true; this.musicT = 30; playWaltz(); this.toast("ADMIN: a valsa toca."); }
     else if (cmd === "double") { this.adminDoubleT = 90; this.toast("ADMIN: cupons em dobro (90s)."); }
     else if (cmd === "storm") { this.adminStormT = 25; this.toast("ADMIN: tempestade de eventos (25s)."); }
-    else if (cmd === "kill") { if (e) { e.deadT = 60; e.hiddenT = 0; e.stunT = 0; e.moving = false; this.toast("ADMIN: porteiro banido por 60s."); } }
-    else if (cmd === "revive_porter") { if (e) { e.deadT = 0; e.stunT = 0; e.hiddenT = 0; e.x = this.farSpawn.x; e.y = this.farSpawn.y; e.tx = e.x; e.ty = e.y; e.path = []; e.targetId = null; this.toast("ADMIN: porteiro ressuscitado."); } }
-    else if (cmd === "freeze") { if (e) { e.stunT = 30; e.immuneT = 0; e.comboWindow = 0; this.toast("ADMIN: porteiro congelado 30s."); } }
-    else if (cmd === "tp" && me && e) { e.x = me.x + Math.cos(me.a) * 1.5; e.y = me.y + Math.sin(me.a) * 1.5; e.tx = e.x; e.ty = e.y; e.path = []; e.targetId = me.id; e.repathT = 0; this.toast("ADMIN: porteiro teleportado ate voce."); }
+    else if (cmd === "kill") { if (e) { e.deadT = 60; e.hiddenT = 0; e.stunT = 0; e.moving = false; this.toast("ADMIN: porteira banida por 60s."); } }
+    else if (cmd === "revive_porter") { if (e) { e.deadT = 0; e.stunT = 0; e.hiddenT = 0; e.x = this.farSpawn.x; e.y = this.farSpawn.y; e.tx = e.x; e.ty = e.y; e.path = []; e.targetId = null; this.toast("ADMIN: porteira ressuscitada."); } }
+    else if (cmd === "freeze") { if (e) { e.stunT = 30; e.immuneT = 0; e.comboWindow = 0; this.toast("ADMIN: porteira congelada 30s."); } }
+    else if (cmd === "tp" && me && e) { e.x = me.x + Math.cos(me.a) * 1.5; e.y = me.y + Math.sin(me.a) * 1.5; e.tx = e.x; e.ty = e.y; e.path = []; e.targetId = me.id; e.repathT = 0; this.toast("ADMIN: porteira teleportada ate voce."); }
     else if (cmd === "clone" && e) {
       this.entityClones.push({ ...e, x: e.x + (Math.random() * 2 - 1), y: e.y + (Math.random() * 2 - 1), tx: e.x, ty: e.y, path: [], stunT: 0, deadT: 0, hiddenT: 0, clone: true, animT: Math.random() * 3 });
-      this.toast("ADMIN: copia do porteiro criada.");
+      this.toast("ADMIN: copia da porteira criada.");
     }
     else if (cmd === "clearclones") { this.entityClones = []; this.toast("ADMIN: copias removidas."); }
-    else if (cmd === "fast") { this.adminEntityFast = !this.adminEntityFast; this.toast("ADMIN: porteiro " + (this.adminEntityFast ? "rapido" : "normal")); }
-    else if (cmd === "passive") { this.adminPassive = !this.adminPassive; this.toast("ADMIN: porteiro " + (this.adminPassive ? "passivo" : "agressivo")); }
-    else if (cmd === "size") { this.adminScale = this.adminScale === 1 ? 1.7 : this.adminScale === 1.7 ? 0.55 : 1; this.toast("ADMIN: tamanho do porteiro " + this.adminScale.toFixed(2)); }
+    else if (cmd === "fast") { this.adminEntityFast = !this.adminEntityFast; this.toast("ADMIN: porteira " + (this.adminEntityFast ? "rapida" : "normal")); }
+    else if (cmd === "passive") { this.adminPassive = !this.adminPassive; this.toast("ADMIN: porteira " + (this.adminPassive ? "passiva" : "agressiva")); }
+    else if (cmd === "size") { this.adminScale = this.adminScale === 1 ? 1.7 : this.adminScale === 1.7 ? 0.55 : 1; this.toast("ADMIN: tamanho da porteira " + this.adminScale.toFixed(2)); }
     else if (cmd === "diff") { store.diff = (store.diff + 1) % DIFFS.length; store.write(); this.diff = DIFFS[store.diff]; this.toast("ADMIN: dificuldade " + this.diff.n); }
     else if (cmd === "floor+") { if (this.floor < 6) this.setupFloor((Math.random() * 1e9) | 0, this.floor + 1, true); }
     else if (cmd === "floor-") { if (this.floor > 1) this.setupFloor((Math.random() * 1e9) | 0, this.floor - 1, true); }
@@ -1848,7 +1848,7 @@ export const gameScene = {
     txt(ctx, "PAINEL ADMIN ABUSE", 40, 56, 28, "#F7EFE1", { font: F.d, weight: 700 });
     txt(ctx, (account.nick || "admin") + (account.cloud ? " • nuvem" : " • local") + "  |  " + (this.online ? (this.authority ? "HOST" : "CLIENTE (manda ao host)") : "OFFLINE") + "  |  andar " + this.floor + "/6", 40, 78, 13, "#C58CE8", { weight: 700 });
     hbtn(ctx, "FECHAR", W - 170, 26, 120, 40, "#8E3B2C", () => this.closeAdmin(), { size: 14 });
-    const tabs = [["EVENTOS", "eventos"], ["PORTEIRO", "porteiro"], ["PARTIDA", "partida"], ["CONTAS", "contas"], ["CAOS", "caos"], ["AUDITORIA", "auditoria"]];
+    const tabs = [["EVENTOS", "eventos"], ["PORTEIRA", "porteiro"], ["PARTIDA", "partida"], ["CONTAS", "contas"], ["CAOS", "caos"], ["AUDITORIA", "auditoria"]];
     tabs.forEach(([label, key], i) => {
       hbtn(ctx, label, 40 + i * 198, 94, 190, 38, this.adminTab === key ? "#6B4C8A" : "rgba(34,26,42,.95)", () => { this.adminTab = key; this.adminMsg = ""; }, { size: 13 });
     });
@@ -1960,7 +1960,7 @@ export const gameScene = {
   drawWon(ctx) {
     ctx.fillStyle = "rgba(10,14,8,.86)"; ctx.fillRect(0, 0, W, H);
     txt(ctx, "AMANHECER", W / 2, 250, 74, "#F7EFE1", { align: "center", font: F.d, weight: 700 });
-    wrap(ctx, "Voces atravessaram os 6 andares e o elevador 13 abriu no terreo. O sol nasceu. O porteiro acenou na porta... e ainda esta la quando o grupo olha para tras.", W / 2 - 320, 300, 640, 19, 29, "rgba(247,239,225,.88)", { weight: 600 });
+    wrap(ctx, "Voces atravessaram os 6 andares e o elevador 13 abriu no terreo. O sol nasceu. A porteira acenou na porta... e ainda esta la quando o grupo olha para tras.", W / 2 - 320, 300, 640, 19, 29, "rgba(247,239,225,.88)", { weight: 600 });
     txt(ctx, "Fugas registradas: " + store.wins + "   |   Fitas VHS: " + store.tapes.length + "/6", W / 2, 448, 18, "#E8A33D", { align: "center", weight: 800 });
     hbtn(ctx, "JOGAR DE NOVO", W / 2 - 190, 486, 380, 58, "#6F9A66", () => { sfx.click(); this.restartRun(); });
     hbtn(ctx, "MENU", W / 2 - 120, 558, 240, 50, "#5B4A5E", () => { NET.destroy(); this.stopAmbient(); go("menu"); });

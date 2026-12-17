@@ -429,69 +429,112 @@ function drawArm(g, sx, sy, ex, ey, wx, wy, handAng, handSize, sleeve, skin, ski
   g.fillStyle = "rgba(110,20,22,.55)"; g.beginPath(); g.ellipse((ex + wx * 2) / 3 + 2, (ey + wy * 2) / 3, 5, 12, -0.2, 0, 7); g.fill();
   drawClawHand(g, wx, wy, handAng, handSize, skin, skinD, true);
 }
+// A Porteira: hospede de olhos claros, trancas longas, oculos escuros e blusa azul.
+function drawBraid(g, x, y, len, w, curl, hair, hairD, hairL, bead) {
+  const n = Math.max(9, Math.round(len / 5.5));
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const bx = x + Math.sin(t * 2.1 + curl) * w * 0.7 + curl * 5 * t;
+    const by = y + len * t;
+    const ww = w * (1 - t * 0.34);
+    ell(g, bx, by, ww * 0.72, ww * 0.86, hairD);
+    ell(g, bx - ww * 0.12, by - ww * 0.1, ww * 0.5, ww * 0.62, hair);
+    ell(g, bx - ww * 0.26, by - ww * 0.24, ww * 0.22, ww * 0.28, hairL);
+  }
+  if (bead) {
+    const bx = x + Math.sin(2.1 + curl) * w * 0.7 + curl * 5, by = y + len;
+    ell(g, bx, by, 2.9, 3.8, bead);
+    ell(g, bx - 0.8, by - 1, 1.2, 1.5, "rgba(255,240,190,.75)");
+  }
+}
 function drawPorterHead(g, x, y, tilt, sc, mouthOpen, eyeRoll) {
-  const skin = "#CBC3B4", skinD = "#8F887C", skinL = "#E2DCCD", blood = "#7C1719", bloodL = "#A92524";
-  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(sc, sc);
-  // pescoco longo e torto
-  g.fillStyle = skinD; g.beginPath(); g.moveTo(-17, 26); g.quadraticCurveTo(-8, 32, -10, 54); g.lineTo(6, 56); g.quadraticCurveTo(8, 36, 12, 24); g.closePath(); g.fill();
-  g.fillStyle = skin; g.beginPath(); g.moveTo(-12, 24); g.quadraticCurveTo(-4, 32, -5, 52); g.lineTo(2, 52); g.quadraticCurveTo(4, 34, 8, 24); g.closePath(); g.fill();
-  g.strokeStyle = "rgba(70,50,54,.55)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-4, 28); g.quadraticCurveTo(0, 40, -1, 52); g.stroke();
-  g.fillStyle = "rgba(110,22,22,.55)"; g.beginPath(); g.ellipse(0, 46, 4, 7, 0.2, 0, 7); g.fill();
-  // craneo em perfil 3/4 virado para a direita
-  const skull = g.createLinearGradient(-24, -26, 28, 26);
-  skull.addColorStop(0, "#9C9588"); skull.addColorStop(0.45, skin); skull.addColorStop(1, skinL);
+  const skin = "#7C5341", skinD = "#4B3127", skinL = "#9C6D56";
+  const blood = "#7C1719", bloodL = "#AC2723";
+  const hair = "#171116", hairD = "#0C090D", hairL = "#3B2C34";
+  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(sc * 0.9, sc);
+  // pescoco longo e fino
+  g.fillStyle = skinD; g.beginPath(); g.moveTo(-15, 24); g.quadraticCurveTo(-7, 36, -9, 58); g.lineTo(7, 60); g.quadraticCurveTo(9, 40, 11, 24); g.closePath(); g.fill();
+  g.fillStyle = skin; g.beginPath(); g.moveTo(-11, 24); g.quadraticCurveTo(-4, 36, -5, 56); g.lineTo(3, 56); g.quadraticCurveTo(5, 38, 8, 24); g.closePath(); g.fill();
+  g.strokeStyle = "rgba(42,24,22,.55)"; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(-4, 30); g.quadraticCurveTo(0, 42, -1, 56); g.stroke();
+  g.beginPath(); g.moveTo(5, 30); g.quadraticCurveTo(6, 44, 5, 55); g.stroke();
+  // cranio em perfil 3/4 virado para a direita
+  const skull = g.createLinearGradient(-22, -28, 30, 30);
+  skull.addColorStop(0, skinD); skull.addColorStop(0.42, skin); skull.addColorStop(1, skinL);
   g.fillStyle = skull;
   g.beginPath();
-  g.moveTo(-20, -4); g.quadraticCurveTo(-24, -24, -6, -31); g.quadraticCurveTo(12, -36, 22, -20);
-  g.quadraticCurveTo(27, -12, 25, -5); g.lineTo(27, 2); g.quadraticCurveTo(34, 8, 35, 13); g.lineTo(25, 14);
-  g.quadraticCurveTo(27, 18, 25, 20); g.quadraticCurveTo(28, 24, 22, 27); g.quadraticCurveTo(20, 35, 11, 35);
-  g.quadraticCurveTo(2, 36, -7, 28); g.quadraticCurveTo(-18, 18, -20, -4);
+  g.moveTo(-19, -4); g.quadraticCurveTo(-23, -25, -5, -32); g.quadraticCurveTo(13, -38, 22, -21);
+  g.quadraticCurveTo(27, -13, 25, -5); g.lineTo(27, 2); g.quadraticCurveTo(33, 8, 34, 13); g.lineTo(25, 14);
+  g.quadraticCurveTo(27, 18, 25, 20); g.quadraticCurveTo(28, 25, 22, 28); g.quadraticCurveTo(20, 36, 11, 36);
+  g.quadraticCurveTo(2, 37, -8, 28); g.quadraticCurveTo(-18, 17, -19, -4);
   g.closePath(); g.fill();
-  // sombra da face / cranio afundado
-  g.fillStyle = "rgba(65,56,58,.42)"; g.beginPath(); g.moveTo(-18, 0); g.quadraticCurveTo(-8, 12, -4, 24); g.quadraticCurveTo(-14, 18, -18, 6); g.closePath(); g.fill();
-  g.fillStyle = "rgba(90,70,72,.35)"; g.beginPath(); g.ellipse(3, 8, 8, 11, 0.3, 0, 7); g.fill(); // olheira
-  // orelha
-  g.fillStyle = skinD; g.beginPath(); g.ellipse(-12, 2, 4.5, 8, -0.2, 0, 7); g.fill();
-  g.strokeStyle = "rgba(60,40,44,.6)"; g.lineWidth = 1.3; g.beginPath(); g.ellipse(-12, 2, 2.2, 4.5, -0.2, 0, 7); g.stroke();
-  // osso da bochecha
-  g.strokeStyle = "rgba(88,76,72,.55)"; g.lineWidth = 2; g.beginPath(); g.moveTo(6, 4); g.quadraticCurveTo(12, 12, 8, 19); g.stroke();
-  // cabelo ralo / ferida no escalpo
-  g.fillStyle = "#171117"; g.beginPath(); g.moveTo(-23, -8); g.quadraticCurveTo(-26, -26, -8, -34); g.quadraticCurveTo(-16, -22, -12, -13); g.quadraticCurveTo(-15, -6, -23, -8); g.closePath(); g.fill();
-  for (let i = 0; i < 7; i++) { g.strokeStyle = "rgba(20,14,18,.85)"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-18 + i * 3.2, -24 + (i % 3) * 2); g.quadraticCurveTo(-25 + i * 3, -10, -21 + i * 3.4, 1 + (i % 2) * 4); g.stroke(); }
-  g.fillStyle = blood; g.beginPath(); g.ellipse(10, -22, 9, 5, -0.25, 0, 7); g.fill();
-  g.fillStyle = bloodL; g.beginPath(); g.ellipse(11, -22, 5, 3, -0.25, 0, 7); g.fill();
-  // olho leitoso
-  g.fillStyle = "rgba(36,20,24,.85)"; g.beginPath(); g.ellipse(15, -5, 8.5, 6.5, -0.08, 0, 7); g.fill();
-  g.fillStyle = "#E9E4D4"; g.beginPath(); g.ellipse(16, -4.5, 6, 5, 0, 0, 7); g.fill();
+  // sombra da face e maca do rosto
+  g.fillStyle = "rgba(52,30,26,.42)"; g.beginPath(); g.moveTo(-17, 0); g.quadraticCurveTo(-7, 12, -3, 24); g.quadraticCurveTo(-13, 18, -17, 6); g.closePath(); g.fill();
+  g.strokeStyle = "rgba(58,34,30,.45)"; g.lineWidth = 1.8; g.beginPath(); g.moveTo(6, 5); g.quadraticCurveTo(11, 13, 7, 20); g.stroke();
+  // orelha e brinco dourado
+  ell(g, -11, 3, 4.2, 7.4, skinD, -0.2);
+  g.strokeStyle = "rgba(38,20,20,.65)"; g.lineWidth = 1.2; g.beginPath(); g.ellipse(-11, 3, 2, 4.2, -0.2, 0, 7); g.stroke();
+  g.strokeStyle = "#D9A441"; g.lineWidth = 1.6; g.beginPath(); g.arc(-11, 11, 3, 0, 7); g.stroke();
+  // cabelo puxado e raizes das trancas
+  g.fillStyle = hair; g.beginPath(); g.moveTo(-22, -2); g.quadraticCurveTo(-28, -30, -4, -38); g.quadraticCurveTo(15, -43, 25, -24); g.quadraticCurveTo(28, -18, 24, -14); g.quadraticCurveTo(18, -24, 6, -25); g.quadraticCurveTo(-9, -22, -14, -2); g.closePath(); g.fill();
+  g.fillStyle = hairL; g.beginPath(); g.moveTo(-16, -30); g.quadraticCurveTo(-2, -37, 14, -32); g.quadraticCurveTo(2, -31, -9, -25); g.closePath(); g.fill();
+  g.strokeStyle = hairL; g.lineWidth = 1;
+  for (let i = 0; i < 9; i++) { const a = -2.6 + i * 0.28; g.beginPath(); g.moveTo(-8 + Math.cos(a) * 6, -26 + Math.sin(a) * 8); g.lineTo(-10 + Math.cos(a) * 15, -14 + Math.sin(a) * 15); g.stroke(); }
+  for (let i = 0; i < 5; i++) ell(g, -16 + i * 8, -24 + (i % 2) * 3, 3.4, 3, hairD);
+  // oculos retangulares finos com dobradica dourada
+  g.fillStyle = "rgba(190,215,225,.18)";
+  rr(g, 11, -12.5, 15, 9.5, 3); g.fill();
+  rr(g, -4, -11.5, 10, 8.5, 2.6); g.fill();
+  g.strokeStyle = "#0E0B12"; g.lineWidth = 2.2;
+  rr(g, 11, -12.5, 15, 9.5, 3); g.stroke();
+  rr(g, -4, -11.5, 10, 8.5, 2.6); g.stroke();
+  line(g, 6.4, -8.6, 11, -8.6, "#0E0B12", 1.8);
+  line(g, -4, -10, -11, -7, "#0E0B12", 1.5);
+  line(g, -9.4, -8, -7.2, -8, "#C9A227", 2.2);
+  // reflexos e rachadura na lente
+  g.strokeStyle = "rgba(230,245,255,.55)"; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(12, -11); g.lineTo(16, -3); g.moveTo(17, -12); g.lineTo(20, -6); g.stroke();
+  g.strokeStyle = "rgba(235,245,250,.7)"; g.lineWidth = 0.9;
+  g.beginPath(); g.moveTo(19, -13); g.lineTo(21, -8); g.lineTo(18, -5); g.stroke();
+  // olhos atras das lentes
   if (eyeRoll) {
-    g.fillStyle = "#F7F3E8"; g.beginPath(); g.ellipse(17, -5, 3.4, 3.6, 0, 0, 7); g.fill();
+    ell(g, 18, -8, 3, 3, "#E8E1D2");
+    ell(g, 18, -8, 1.2, 1.3, "#1A1014");
   } else {
-    g.fillStyle = "#171014"; g.beginPath(); g.arc(19, -4, 1.9, 0, 7); g.fill();
+    ell(g, 18, -8, 2.8, 2.9, "#CFC5B2");
+    ell(g, 19, -7.8, 1.4, 1.6, "#140E12");
   }
-  g.strokeStyle = "#5D4A4A"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(7, -2); g.quadraticCurveTo(16, 1, 23, -2); g.stroke(); // pálpebra inferior
-  g.strokeStyle = "#2A2024"; g.lineWidth = 2.6; g.beginPath(); g.moveTo(5, -12); g.quadraticCurveTo(15, -16, 24, -10); g.stroke(); // sobrancelha
-  // nariz quebrado / narina
-  g.fillStyle = "rgba(50,30,34,.75)"; g.beginPath(); g.ellipse(28, 12.5, 2.6, 1.8, 0.3, 0, 7); g.fill();
-  g.strokeStyle = "rgba(90,72,70,.5)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(23, 0); g.lineTo(25, 8); g.stroke();
-  // boca rasgada / sorriso
+  ell(g, 0.5, -8, 2.2, 2.3, "#CFC5B2"); ell(g, 0.9, -7.9, 1.1, 1.2, "#140E12");
+  g.strokeStyle = "rgba(30,18,18,.8)"; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(15, -10.4); g.quadraticCurveTo(18, -11.4, 21, -10.2); g.stroke();
+  g.beginPath(); g.moveTo(-1.5, -9.6); g.quadraticCurveTo(0.5, -10.6, 2.5, -9.4); g.stroke();
+  g.strokeStyle = "#1A1216"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(7, -16.6); g.quadraticCurveTo(17, -19.4, 26, -15); g.stroke();
+  // nariz e narina
+  g.fillStyle = "rgba(36,20,20,.8)"; g.beginPath(); g.ellipse(28, 12.5, 2.6, 1.8, 0.3, 0, 7); g.fill();
+  g.strokeStyle = "rgba(70,44,40,.5)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(24, 0); g.lineTo(26, 8); g.stroke();
+  g.strokeStyle = "rgba(60,36,32,.35)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(22, -2); g.lineTo(24, 1); g.stroke();
+  // boca larga demais
   const open = mouthOpen || 0;
-  g.fillStyle = "#1A0B0E";
-  g.beginPath(); g.moveTo(3, 17); g.quadraticCurveTo(14, 15 + open * 2, 26, 16); g.quadraticCurveTo(22, 23 + open, 13, 24 + open * 1.4); g.quadraticCurveTo(6, 24 + open, 3, 17); g.closePath(); g.fill();
-  // dentes tortos
-  g.fillStyle = "#D8CFB6";
-  const teeth = [[6, 18, 3, 4], [10, 18, 3, 5], [14, 17.5, 3, 4.5], [18, 17, 3, 5], [22, 17, 2.5, 4], [8, 22 + open * 0.6, 3, 3], [13, 23 + open * 0.8, 2.5, 3.5], [18, 22 + open * 0.8, 2.5, 3]];
+  g.fillStyle = "#180A0D";
+  g.beginPath(); g.moveTo(1, 18); g.quadraticCurveTo(14, 15 + open * 2, 28, 17); g.quadraticCurveTo(24, 25 + open * 1.2, 13, 26 + open * 1.5); g.quadraticCurveTo(4, 25 + open, 1, 18); g.closePath(); g.fill();
+  g.fillStyle = "#D9D0B8";
+  const teeth = [[4, 19, 3, 4], [8, 19, 3, 4.6], [12, 18.5, 3, 4.2], [16, 18, 3, 4.6], [20, 17.6, 2.6, 4], [24, 17.4, 2.2, 3.6], [6, 23 + open * 0.6, 2.8, 2.8], [10, 24 + open * 0.8, 2.4, 3.2], [15, 24 + open * 0.9, 2.4, 3], [19, 23.4 + open * 0.9, 2.2, 2.8]];
   for (const [tx, ty, tw, th] of teeth) g.fillRect(tx, ty, tw, th);
-  // sangue escorrendo da boca
-  g.fillStyle = blood; g.beginPath(); g.moveTo(8, 21); g.lineTo(15, 22 + open * 0.6); g.lineTo(22, 21); g.lineTo(21, 30 + open * 0.4); g.lineTo(17, 25); g.lineTo(15, 38 + open); g.lineTo(13, 27); g.lineTo(10, 33); g.closePath(); g.fill();
-  g.fillStyle = bloodL; g.fillRect(14, 23, 2.2, 14 + open);
-  g.fillStyle = "rgba(124,23,25,.7)"; g.beginPath(); g.ellipse(25, 21, 3, 5, 0.4, 0, 7); g.fill();
-  // brilho suado / sangue no rosto
-  g.fillStyle = "rgba(140,24,24,.55)"; g.beginPath(); g.ellipse(22, 8, 2.5, 5, 0.5, 0, 7); g.fill();
+  g.fillStyle = "rgba(120,20,24,.85)"; g.fillRect(3, 17.5, 25, 1.6);
+  g.fillStyle = blood; g.beginPath(); g.moveTo(6, 22); g.lineTo(13, 23 + open * 0.6); g.lineTo(21, 22); g.lineTo(20, 31 + open * 0.4); g.lineTo(16, 26); g.lineTo(14, 40 + open); g.lineTo(12, 28); g.lineTo(9, 34); g.closePath(); g.fill();
+  g.fillStyle = bloodL; g.fillRect(13.4, 24, 2, 13 + open);
+  ell(g, 26, 22, 3, 5, "rgba(124,23,25,.7)", 0.4);
+  // arranhoes no rosto
+  g.strokeStyle = "rgba(120,26,28,.7)"; g.lineWidth = 1.3;
+  g.beginPath(); g.moveTo(20, 5); g.lineTo(24, 9); g.moveTo(22, 4); g.lineTo(25, 8); g.moveTo(24, 4); g.lineTo(27, 7); g.stroke();
   g.restore();
 }
 function drawPorterFrame(g, fr) {
-  const skin = "#C9C1B2", skinD = "#8E877A", skinL = "#DDD5C4";
-  const uni = "#3C2227", uniD = "#221216", uniL = "#573038", trim = "#C79A4B", blood = "#7C1719", bloodL = "#AC2723";
+  const skin = "#7C5341", skinD = "#4B3127", skinL = "#9C6D56";
+  const tank = "#2E4C9E", tankD = "#1B2F63", tankL = "#4A6FC8";
+  const jeans = "#26262E", jeansD = "#17171D";
+  const blood = "#7C1719", bloodL = "#AC2723";
+  const hair = "#171116", hairD = "#0C090D", hairL = "#3B2C34";
   const idle = fr <= 1, walking = fr >= 2 && fr <= 5, attack = fr === 6, stunned = fr === 7;
   const st = walking ? [-1, 0, 1, 0][fr - 2] : 0;
   const bob = idle ? (fr === 1 ? 3 : 0) : walking ? Math.abs(st) * 4 - 2 : attack ? 12 : -6;
@@ -501,89 +544,93 @@ function drawPorterFrame(g, fr) {
   g.save();
   // sombra no chao
   g.fillStyle = "rgba(0,0,0,.5)"; g.beginPath(); g.ellipse(96, 303, attack ? 58 : 42, 10, 0, 0, 7); g.fill();
-  if (stunned) { // halo elastico do pulso
+  if (stunned) {
     const gl = g.createRadialGradient(96, 160, 20, 96, 160, 150);
     gl.addColorStop(0, "rgba(160,230,255,.22)"); gl.addColorStop(0.6, "rgba(120,200,255,.08)"); gl.addColorStop(1, "rgba(120,200,255,0)");
     g.fillStyle = gl; g.fillRect(0, 0, 192, 320);
   }
   if (attack) { g.translate(0, 4); g.scale(1.06, 1.06); g.translate(-6, -18); }
   g.translate(96, 200 + bob); g.rotate(sway); g.translate(-96, -200);
-  // ===== pernas =====
+  // ===== pernas (calca escura) =====
   for (const side of [-1, 1]) {
-    const hipX = 96 + side * 11, baseKneeX = 96 + side * (15 + (attack ? 12 : 0)), footX = 96 + side * (18 + (attack ? 22 : stunned ? 12 : 0)) + (walking ? -st * side * 18 : 0);
+    const hipX = 96 + side * 10, baseKneeX = 96 + side * (13 + (attack ? 12 : 0)), footX = 96 + side * (16 + (attack ? 22 : stunned ? 12 : 0)) + (walking ? -st * side * 18 : 0);
     const hipY = 188, kneeY = 244 - (attack ? 10 : 0), footY = 300;
     g.lineCap = "round";
-    g.strokeStyle = "#20181D"; g.lineWidth = 15; g.beginPath(); g.moveTo(hipX, hipY); g.quadraticCurveTo(baseKneeX + side * 4, kneeY - 16, baseKneeX, kneeY); g.lineTo(footX, footY - 8); g.stroke();
-    g.strokeStyle = "#2F252C"; g.lineWidth = 10; g.beginPath(); g.moveTo(hipX, hipY); g.quadraticCurveTo(baseKneeX + side * 3, kneeY - 16, baseKneeX, kneeY); g.lineTo(footX, footY - 10); g.stroke();
-    // rasgos e pele
+    g.strokeStyle = jeansD; g.lineWidth = 15; g.beginPath(); g.moveTo(hipX, hipY); g.quadraticCurveTo(baseKneeX + side * 4, kneeY - 16, baseKneeX, kneeY); g.lineTo(footX, footY - 8); g.stroke();
+    g.strokeStyle = jeans; g.lineWidth = 10; g.beginPath(); g.moveTo(hipX, hipY); g.quadraticCurveTo(baseKneeX + side * 3, kneeY - 16, baseKneeX, kneeY); g.lineTo(footX, footY - 10); g.stroke();
+    // rasgo no joelho e pele
     g.strokeStyle = skinD; g.lineWidth = 3; g.beginPath(); g.moveTo((baseKneeX + footX) / 2, (kneeY + footY) / 2); g.lineTo(footX + side * 2, footY - 4); g.stroke();
     // pe alongado
     g.fillStyle = skinD; g.beginPath(); g.moveTo(footX - 8, footY - 6); g.quadraticCurveTo(footX + side * 6 + 14, footY - 2, footX + side * 8 + 20, footY + 5); g.quadraticCurveTo(footX + 2, footY + 9, footX - 10, footY + 4); g.closePath(); g.fill();
     g.fillStyle = blood; g.fillRect(footX + side * 4, footY + 2, 8, 3);
   }
+  // ===== trancas de tras =====
+  for (let i = 0; i < 5; i++) drawBraid(g, 78 + i * 9.5, 48, 122 + (i % 3) * 20, 7.2, i % 2 ? 0.4 : -0.35, hair, hairD, hairL, i % 2 ? "#C9A227" : null);
   // ===== braco de tras =====
   if (attack) {
-    drawArm(g, 68, 108, 36, 138, 18, 172, -2.2, 1.15, uniD, skin, skinD, uniD);
+    drawArm(g, 68, 108, 36, 138, 18, 172, -2.2, 1.15, skin, skin, skinD, skinD);
   } else if (stunned) {
-    drawArm(g, 68, 108, 40, 88, 34, 48, -0.4, 1, uniD, skin, skinD, uniD);
+    drawArm(g, 68, 108, 40, 88, 34, 48, -0.4, 1, skin, skin, skinD, skinD);
   } else {
     const sw = walking ? st * 10 : 0;
-    drawArm(g, 68, 110, 48 + sw, 158, 44 + sw + reach * 8, 214 - reach * 26, -0.25 - reach * 1.1, 0.95, uniD, skin, skinD, uniD);
+    drawArm(g, 68, 110, 48 + sw, 158, 44 + sw + reach * 8, 214 - reach * 26, -0.25 - reach * 1.1, 0.95, skin, skin, skinD, skinD);
   }
-  // ===== tronco / paleto rasgado =====
-  // cauda do paleto
-  g.fillStyle = uniD;
-  g.beginPath(); g.moveTo(72, 176); g.lineTo(56, 224); g.lineTo(70, 216); g.lineTo(76, 230); g.lineTo(86, 210); g.lineTo(96, 226); g.lineTo(108, 208); g.lineTo(122, 228); g.lineTo(130, 214); g.lineTo(140, 222); g.lineTo(122, 176); g.closePath(); g.fill();
-  // torso curvado
-  g.fillStyle = uni; g.beginPath(); g.moveTo(70, 104); g.quadraticCurveTo(96, 90 + (attack ? 12 : 0), 124, 106); g.quadraticCurveTo(134, 140, 122, 186); g.lineTo(72, 186); g.quadraticCurveTo(60, 140, 70, 104); g.closePath(); g.fill();
-  g.fillStyle = uniL; g.beginPath(); g.moveTo(112, 108); g.quadraticCurveTo(126, 136, 118, 184); g.lineTo(108, 184); g.quadraticCurveTo(116, 140, 100, 106); g.closePath(); g.fill();
-  g.fillStyle = uniD; g.beginPath(); g.moveTo(70, 104); g.quadraticCurveTo(62, 140, 72, 186); g.lineTo(84, 186); g.quadraticCurveTo(76, 140, 82, 106); g.closePath(); g.fill();
-  // cavidade aberta / costelas expostas
-  const cav = g.createRadialGradient(94, 142, 4, 94, 144, 36);
+  // ===== tronco / blusa azul =====
+  // pele do colo antes da blusa
+  g.fillStyle = skin; g.beginPath(); g.moveTo(80, 102); g.quadraticCurveTo(96, 124, 112, 102); g.lineTo(116, 112); g.quadraticCurveTo(96, 132, 76, 112); g.closePath(); g.fill();
+  // corpo da blusa
+  g.fillStyle = tank; g.beginPath(); g.moveTo(76, 104); g.quadraticCurveTo(96, 94 + (attack ? 12 : 0), 116, 106); g.quadraticCurveTo(128, 140, 120, 188); g.lineTo(72, 188); g.quadraticCurveTo(64, 140, 76, 104); g.closePath(); g.fill();
+  // alcas finas
+  g.strokeStyle = tank; g.lineWidth = 6; g.lineCap = "round";
+  g.beginPath(); g.moveTo(82, 106); g.lineTo(87, 94); g.stroke();
+  g.beginPath(); g.moveTo(110, 106); g.lineTo(105, 94); g.stroke();
+  // sombreado e brilho do tecido
+  g.fillStyle = tankD; g.beginPath(); g.moveTo(76, 104); g.quadraticCurveTo(68, 142, 74, 188); g.lineTo(84, 188); g.quadraticCurveTo(76, 142, 82, 106); g.closePath(); g.fill();
+  g.fillStyle = tankL; g.beginPath(); g.moveTo(110, 108); g.quadraticCurveTo(122, 140, 116, 186); g.lineTo(108, 186); g.quadraticCurveTo(114, 142, 100, 108); g.closePath(); g.fill();
+  // dobra da blusa na cintura
+  g.strokeStyle = tankD; g.lineWidth = 2; g.beginPath(); g.moveTo(76, 172); g.quadraticCurveTo(96, 180, 118, 170); g.stroke();
+  // barra rasgada
+  g.fillStyle = tankD; g.beginPath(); g.moveTo(72, 184); g.lineTo(82, 202); g.lineTo(90, 186); g.lineTo(98, 204); g.lineTo(106, 186); g.lineTo(114, 200); g.lineTo(120, 184); g.closePath(); g.fill();
+  // ferida lateral com costelas
+  const cav = g.createRadialGradient(82, 146, 3, 82, 148, 26);
   cav.addColorStop(0, "#2B0D12"); cav.addColorStop(0.7, "#4A141B"); cav.addColorStop(1, "rgba(60,22,26,.1)");
-  g.fillStyle = cav; g.beginPath(); g.moveTo(82, 120); g.quadraticCurveTo(98, 112, 112, 122); g.quadraticCurveTo(116, 148, 104, 172); g.quadraticCurveTo(90, 180, 82, 166); g.quadraticCurveTo(76, 142, 82, 120); g.closePath(); g.fill();
-  // rasgos do paleto ao redor
-  g.fillStyle = uniD; for (const [px, py] of [[82, 120], [112, 122], [106, 170], [83, 165]]) { g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); }
-  // costelas
-  for (let i = 0; i < 5; i++) {
-    const ry = 126 + i * 9, rx = 98 - i * 0.8;
-    g.strokeStyle = "rgba(20,8,10,.7)"; g.lineWidth = 6; g.beginPath(); g.moveTo(82, ry + 3); g.quadraticCurveTo(rx, ry - 5, 112 - i, ry + 4); g.stroke();
-    g.strokeStyle = i % 2 ? "#D7CDB6" : "#BCB29C"; g.lineWidth = 3.6; g.beginPath(); g.moveTo(82, ry + 2); g.quadraticCurveTo(rx, ry - 5, 112 - i, ry + 3); g.stroke();
-    g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 1; g.beginPath(); g.moveTo(86, ry); g.quadraticCurveTo(rx, ry - 6, 106, ry); g.stroke();
+  g.fillStyle = cav; g.beginPath(); g.moveTo(76, 128); g.quadraticCurveTo(86, 122, 90, 132); g.quadraticCurveTo(92, 152, 84, 168); g.quadraticCurveTo(76, 160, 74, 144); g.closePath(); g.fill();
+  g.fillStyle = tankD; for (const [px, py] of [[76, 128], [90, 132], [84, 168]]) { g.beginPath(); g.arc(px, py, 3.5, 0, 7); g.fill(); }
+  for (let i = 0; i < 4; i++) {
+    const ry = 132 + i * 9;
+    g.strokeStyle = "rgba(20,8,10,.7)"; g.lineWidth = 5; g.beginPath(); g.moveTo(76, ry + 3); g.quadraticCurveTo(82, ry - 4, 89, ry + 3); g.stroke();
+    g.strokeStyle = i % 2 ? "#D7CDB6" : "#BCB29C"; g.lineWidth = 2.8; g.beginPath(); g.moveTo(76, ry + 2); g.quadraticCurveTo(82, ry - 4, 89, ry + 2); g.stroke();
   }
-  // sangue escorrendo das costelas
-  g.fillStyle = blood; g.beginPath(); g.moveTo(92, 160); g.lineTo(100, 160); g.lineTo(98, 194); g.lineTo(95, 180); g.lineTo(93, 198); g.closePath(); g.fill();
-  g.fillStyle = bloodL; g.beginPath(); g.moveTo(94, 160); g.lineTo(98, 160); g.lineTo(97, 180); g.lineTo(95, 172); g.closePath(); g.fill();
-  // gola, aba e botoes
-  g.fillStyle = uniD; g.beginPath(); g.moveTo(86, 98); g.lineTo(102, 120); g.lineTo(112, 100); g.lineTo(120, 108); g.lineTo(102, 132); g.lineTo(80, 106); g.closePath(); g.fill();
-  g.fillStyle = trim; g.beginPath(); g.ellipse(118, 104, 11, 5, 0.25, 0, 7); g.fill();
-  g.fillStyle = "rgba(0,0,0,.4)"; for (let i = 0; i < 4; i++) g.fillRect(122 + i * 2, 106, 1.5, 8);
-  for (let i = 0; i < 4; i++) { g.fillStyle = "#8C6A2C"; g.beginPath(); g.arc(114 - i * 1.6, 126 + i * 14, 3, 0, 7); g.fill(); g.fillStyle = trim; g.beginPath(); g.arc(113.2 - i * 1.6, 125.2 + i * 14, 1.6, 0, 7); g.fill(); }
-  // emblema 13 no peito
-  g.save(); g.translate(74, 132); g.rotate(-0.08); g.fillStyle = "#9B7B3A"; rr(g, -8, -8, 16, 17, 2); g.fill(); g.fillStyle = "#2A1810"; g.font = "700 10px Fredoka, sans-serif"; g.textAlign = "center"; g.fillText("13", 0, 4); g.restore();
-  // manchas de sangue no paleto
-  g.fillStyle = "rgba(110,20,22,.5)"; ell(g, 122, 160, 9, 14, g.fillStyle, -0.2); ell(g, 70, 160, 6, 11, g.fillStyle, 0.3);
+  g.fillStyle = blood; g.beginPath(); g.moveTo(80, 150); g.lineTo(86, 150); g.lineTo(84, 178); g.lineTo(82, 166); g.lineTo(80, 182); g.closePath(); g.fill();
+  // sangue na blusa
+  g.fillStyle = "rgba(110,20,22,.55)"; ell(g, 116, 156, 8, 13, g.fillStyle, -0.2); ell(g, 76, 120, 4, 7, g.fillStyle, 0.3);
+  // alfinete 13 no peito
+  g.save(); g.translate(108, 124); g.rotate(-0.1);
+  g.fillStyle = "#9B7B3A"; rr(g, -7, -7, 14, 15, 2); g.fill();
+  g.fillStyle = "#2A1810"; g.font = "700 9px Fredoka, sans-serif"; g.textAlign = "center"; g.fillText("13", 0, 3);
+  g.restore();
   // ===== pescoco + cabeca =====
   g.save(); g.translate(0, (attack ? -6 : 0)); drawPorterHead(g, 103, 64, headTilt, attack ? 1.12 : 1, attack ? 7 : 0, stunned); g.restore();
+  // ===== trancas da frente =====
+  drawBraid(g, 82, 50, 108, 6.2, -0.5, hair, hairD, hairL, "#C9A227");
+  drawBraid(g, 132, 48, 96, 5.8, 0.55, hair, hairD, hairL, null);
   // ===== braco da frente =====
   if (attack) {
-    drawArm(g, 124, 106, 164, 128, 176, 162, 2.5, 1.28, uni, skin, skinD, uniD);
-    // segunda garra gigante vindo na direcao da tela
+    drawArm(g, 124, 106, 164, 128, 176, 162, 2.5, 1.28, skin, skin, skinD, skinD);
     drawClawHand(g, 98, 158, -0.2, 1.55, skin, skinD, true);
-    g.strokeStyle = uniD; g.lineWidth = 16; g.lineCap = "round"; g.beginPath(); g.moveTo(78, 118); g.quadraticCurveTo(72, 140, 98, 158); g.stroke();
-    g.strokeStyle = skinD; g.lineWidth = 9; g.beginPath(); g.moveTo(72, 136); g.quadraticCurveTo(80, 150, 98, 158); g.stroke();
+    g.strokeStyle = skinD; g.lineWidth = 16; g.lineCap = "round"; g.beginPath(); g.moveTo(78, 118); g.quadraticCurveTo(72, 140, 98, 158); g.stroke();
+    g.strokeStyle = skin; g.lineWidth = 9; g.beginPath(); g.moveTo(72, 136); g.quadraticCurveTo(80, 150, 98, 158); g.stroke();
   } else if (stunned) {
-    drawArm(g, 124, 108, 150, 82, 160, 46, 0.7, 1.1, uni, skin, skinD, uniD);
+    drawArm(g, 124, 108, 150, 82, 160, 46, 0.7, 1.1, skin, skin, skinD, skinD);
   } else {
     const sw = walking ? -st * 12 : 0;
     const ext = reach * 54;
-    drawArm(g, 124, 108, 150 + sw * 0.4, 152 - ext * 0.2, 142 + sw + ext, 206 - ext * 0.9, -0.1 - reach * 1.15, 1, uni, skin, skinD, uniD);
+    drawArm(g, 124, 108, 150 + sw * 0.4, 152 - ext * 0.2, 142 + sw + ext, 206 - ext * 0.9, -0.1 - reach * 1.15, 1, skin, skin, skinD, skinD);
   }
   // ===== sangue pingando / glitch =====
   g.fillStyle = "rgba(140,22,24,.75)";
   for (let i = 0; i < 4; i++) { const dx = 86 + i * 7, dy = 218 + ((i * 37) % 56); g.beginPath(); g.ellipse(dx, dy, 1.8, 4 + (i % 2) * 3, 0, 0, 7); g.fill(); }
   if (stunned) {
-    // arcos eletricos do PULSO
     for (let a = 0; a < 3; a++) {
       g.strokeStyle = a === 0 ? "rgba(220,248,255,.9)" : "rgba(130,215,255,.65)"; g.lineWidth = a === 0 ? 2.2 : 1.4;
       g.beginPath();
@@ -597,6 +644,7 @@ function drawPorterFrame(g, fr) {
   }
   g.restore();
 }
+
 export function getPorterSheet() {
   return makeCanvas(ENT_FW * 8, ENT_FH, (g) => {
     for (let f = 0; f < 8; f++) {
