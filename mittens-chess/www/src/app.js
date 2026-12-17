@@ -7,6 +7,7 @@ import { onlineScene } from "./scenes/online.js";
 import { trainerScene } from "./scenes/trainer.js";
 import { puzzlesScene } from "./scenes/puzzles.js";
 import { settingsScene } from "./scenes/settings.js";
+import { profileScene } from "./scenes/profile.js";
 
 export async function boot() {
   const canvas = document.getElementById("game");
@@ -19,5 +20,6 @@ export async function boot() {
   register("trainer", trainerScene);
   register("puzzles", puzzlesScene);
   register("settings", settingsScene);
+  register("profile", profileScene);
   go("home");
 }

@@ -71,14 +71,15 @@ const DRAW = { p: pawn, n: knight, b: bishop, r: rook, q: queen, k: king };
 export function drawPiece(ctx, piece, x, y, size) {
   if (!piece) return;
   const type = piece.toLowerCase(), white = piece === piece.toUpperCase();
-  const fill = white ? "#FFFDF8" : "#2C2A26";
   const stroke = white ? OUT_W : OUT_B;
   ctx.save();
   ctx.translate(x + size / 2, y + size / 2 - size * 0.02);
   const k = size / 100;
   ctx.scale(k, k);
   ctx.translate(0, -46);
-  ctx.shadowColor = "rgba(0,0,0,.22)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 3;
-  DRAW[type](ctx, fill, stroke);
+  const grad = ctx.createLinearGradient(0, -48, 0, 48);
+  if (white) { grad.addColorStop(0, "#FFFFFF"); grad.addColorStop(.55, "#F7F1E4"); grad.addColorStop(1, "#DED5C4"); }
+  else { grad.addColorStop(0, "#4A4844"); grad.addColorStop(.5, "#2A2825"); grad.addColorStop(1, "#11100E"); }
+  DRAW[type](ctx, grad, stroke);
   ctx.restore();
 }

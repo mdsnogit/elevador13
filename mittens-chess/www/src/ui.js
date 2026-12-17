@@ -57,7 +57,7 @@ function panelShadow(ctx, x, y, w, h, r) {
     img = offscreen(w + SHADOW_PAD * 2, h + SHADOW_PAD * 2 + 8);
     if (img) {
       const g = img.getContext("2d");
-      g.shadowColor = "rgba(74,52,40,.22)";
+      g.shadowColor = "rgba(0,0,0,.45)";
       g.shadowBlur = 14;
       g.shadowOffsetY = 6;
       rr(g, SHADOW_PAD, SHADOW_PAD, w, h, r);
@@ -70,7 +70,7 @@ function panelShadow(ctx, x, y, w, h, r) {
   if (img) ctx.drawImage(img, x - SHADOW_PAD, y - SHADOW_PAD);
   else {
     rr(ctx, x + 2, y + 5, w, h, r);
-    ctx.fillStyle = "rgba(74,52,40,.16)";
+    ctx.fillStyle = "rgba(0,0,0,.35)";
     ctx.fill();
   }
 }
@@ -83,7 +83,7 @@ export function panel(ctx, x, y, w, h, o = {}) {
   ctx.fill();
   if (o.stroke !== false) {
     rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
-    ctx.strokeStyle = o.stroke || "rgba(91,58,37,.14)";
+    ctx.strokeStyle = o.stroke || "rgba(255,255,255,.09)";
     ctx.lineWidth = o.lw || 2;
     ctx.stroke();
   }
@@ -157,7 +157,7 @@ export function button(ctx, label, x, y, w, h, o = {}) {
   const dy = press * 2;
   if (!o.flat) {
     rr(ctx, x, y + 5 + dy, w, h, o.r ?? 16);
-    ctx.fillStyle = o.shadow || "rgba(91,58,37,.28)";
+    ctx.fillStyle = o.shadow || "rgba(0,0,0,.35)";
     ctx.fill();
   }
   rr(ctx, x, y + dy, w, h, o.r ?? 16);

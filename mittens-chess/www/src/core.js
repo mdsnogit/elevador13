@@ -1,4 +1,4 @@
-import { W, H } from "./theme.js";
+import { W, H, C } from "./theme.js";
 import { ui, clamp } from "./ui.js";
 
 export const core = {
@@ -207,7 +207,7 @@ function frame(ts) {
   if (core.flash > 0) {
     ctx.save();
     ctx.globalAlpha = core.flash * 0.85;
-    ctx.fillStyle = "#F7EFE1";
+    ctx.fillStyle = C.bg;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }

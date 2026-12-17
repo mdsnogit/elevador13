@@ -2,7 +2,7 @@ import { W, H, C, F } from "../theme.js";
 import { txt, panel, wrap, ui } from "../ui.js";
 import { core, go, sfx } from "../core.js";
 import { store } from "../store.js";
-import { bgDoodles, topBar, hbtn, catMascot } from "../ui2.js";
+import { bgDoodles, topBar, hbtn, catMascot, bottomNav } from "../ui2.js";
 
 const LESSONS = [
   { id: "pecas", n: "As pecas", text: "Peao anda 1 (ou 2 no inicio) e captura na diagonal. Cavalo pula em L. Bispo anda na diagonal. Torre reta. Dama tudo. Rei 1 casa.", tip: "O cavalo e a unica peca que pula por cima." },
@@ -23,7 +23,7 @@ export const trainerScene = {
   update(dt) { this.t += dt; },
   draw(ctx) {
     bgDoodles(ctx, core.t);
-    topBar(ctx, "MITTENS", () => go("home"));
+    topBar(ctx, "Aprender", () => go("home"));
     const bob = Math.sin(this.t * 2) * 4;
     catMascot(ctx, 360, 200 + bob, 1.15, "happy");
     panel(ctx, 50, 330, W - 100, 118, { r: 22, fill: C.card, stroke: C.line, shadow: false });
@@ -40,7 +40,8 @@ export const trainerScene = {
       txt(ctx, l.tip, 126, y + 63, 13, C.ink2, { weight: 700 });
       hbtn(ctx, "ABRIR", W - 170, y + 22, 116, 46, C.bg2, () => { this.open = l; sfx.click(); }, { size: 14, ink: C.ink2 });
     });
-    hbtn(ctx, "TREINAR COM PUZZLES", 80, 1080, W - 160, 76, C.purple, () => { sfx.click(); go("puzzles"); }, { size: 20 });
+    hbtn(ctx, "TREINAR COM PUZZLES", 80, 1080, W - 160, 70, C.purple, () => { sfx.click(); go("puzzles"); }, { size: 20 });
+    bottomNav(ctx, "learn", (id) => { if (id === "home" || id === "play" || id === "puzzles" || id === "profile") go(id); });
     if (this.open) {
       ui.zone(0, 0, W, H, () => {}, { silent: true });
       ctx.fillStyle = "rgba(20,16,12,.55)"; ctx.fillRect(0, 0, W, H);

@@ -2,7 +2,7 @@ import { W, H, C, F } from "../theme.js";
 import { txt, panel, wrap, ui } from "../ui.js";
 import { core, go, sfx, setTyper, focusTyper, blurTyper } from "../core.js";
 import { store } from "../store.js";
-import { bgDoodles, topBar, hbtn, chip } from "../ui2.js";
+import { bgDoodles, topBar, hbtn, chip, bottomNav, avatar, icon } from "../ui2.js";
 import { NET, newRoomCode, publishRoom, touchRoom, closeRoom, markRoomPlaying, watchRooms } from "../share.js";
 
 const TIMES = ["5+0", "10+0", "10+5", "15+10"];
@@ -103,9 +103,9 @@ export const onlineScene = {
   },
   draw(ctx) {
     bgDoodles(ctx, core.t);
-    topBar(ctx, "ONLINE", () => go("home"));
+    topBar(ctx, "Jogar online", () => go("home"));
     txt(ctx, "Jogos agora", 40, 136, 24, C.ink, { font: F.d, weight: 700 });
-    txt(ctx, this.roomErr || "salas publicas abertas", W - 40, 134, 12, this.roomErr ? C.redD : C.ink3, { align: "right", weight: 700 });
+    txt(ctx, String(this.roomErr || "salas publicas abertas").slice(0, 48), W - 40, 134, 11, this.roomErr ? C.redD : C.ink3, { align: "right", weight: 700 });
     panel(ctx, 40, 152, W - 80, 360, { r: 18, fill: C.card, stroke: C.line, shadow: false });
     if (!this.rooms.length) {
       txt(ctx, this.roomErr ? "Diretorio indisponivel. Entrar por codigo ainda funciona." : "Nenhuma sala publica agora.", W / 2, 330, 15, C.ink2, { align: "center", weight: 700 });
@@ -113,8 +113,9 @@ export const onlineScene = {
     }
     this.rooms.slice(0, 5).forEach((r, i) => {
       const y = 168 + i * 66;
-      txt(ctx, String(r.host || "Jogador").slice(0, 14), 64, y + 28, 17, C.ink, { weight: 800 });
-      txt(ctx, (r.timeControl || "10+0") + "  •  sala " + r.code, 64, y + 48, 12, C.ink2, { weight: 700 });
+      avatar(ctx, 86, y + 33, 20, r.host, C.blue);
+      txt(ctx, String(r.host || "Jogador").slice(0, 14), 116, y + 30, 16, C.ink, { weight: 800 });
+      txt(ctx, (r.timeControl || "10+0") + "  •  sala " + r.code, 116, y + 50, 11, C.ink2, { weight: 700 });
       hbtn(ctx, "ENTRAR", W - 190, y + 10, 126, 46, C.blue, () => this.joinRoom(r.code), { size: 14 });
     });
 
@@ -139,6 +140,7 @@ export const onlineScene = {
     ui.zone(64, 954, 360, 52, () => this.focusField("code"), { silent: true });
     hbtn(ctx, "ENTRAR", 440, 954, 216, 52, C.blue, () => this.joinRoom(this.codeDraft), { size: 16 });
     if (this.status) wrap(ctx, this.status, 64, 1040, 592, 13, 18, this.status.includes("criada") || this.status.includes("lista") ? C.greenD : C.ink2, { weight: 700 });
+    bottomNav(ctx, "play", (id) => { if (id === "learn") go("trainer"); else if (id === "profile") go("profile"); else go(id); });
     if (this.waiting) this.drawWaiting(ctx);
   },
   drawWaiting(ctx) {

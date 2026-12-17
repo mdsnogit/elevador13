@@ -2,10 +2,10 @@ import { W, H, C, F, BOARDS } from "../theme.js";
 import { txt, panel, ui } from "../ui.js";
 import { core, go, sfx, setTyper, focusTyper, blurTyper } from "../core.js";
 import { store } from "../store.js";
-import { bgDoodles, topBar, hbtn, chip } from "../ui2.js";
+import { bgDoodles, topBar, hbtn, chip, toggle } from "../ui2.js";
 
 export const settingsScene = {
-  enter() { this.confirm = false; this.field = null; },
+  enter(p = {}) { this.confirm = false; this.field = null; this.returnScene = p.from || "home"; },
   leave() { blurTyper(); },
   focusNick() {
     this.field = "nick";
@@ -18,7 +18,7 @@ export const settingsScene = {
   },
   draw(ctx) {
     bgDoodles(ctx, core.t);
-    topBar(ctx, "AJUSTES", () => go("home"));
+    topBar(ctx, "Ajustes", () => go(this.returnScene));
     panel(ctx, 40, 118, W - 80, 84, { r: 16, fill: C.card, stroke: this.field === "nick" ? C.green : C.line, shadow: false, lw: this.field === "nick" ? 3 : 2 });
     txt(ctx, "NICK", 60, 146, 11, C.ink3, { weight: 800 });
     txt(ctx, store.nick || "Jogador", 60, 180, 22, C.ink, { weight: 800 });
@@ -38,12 +38,11 @@ export const settingsScene = {
       panel(ctx, 40, y, W - 80, 68, { r: 16, fill: C.card, stroke: C.line, shadow: false });
       txt(ctx, n, 60, y + 30, 17, C.ink, { weight: 800 });
       txt(ctx, sub, 60, y + 50, 12, C.ink2, { weight: 700 });
-      const on = !!store.settings[k], tx = W - 132, ty = y + 19;
-      ctx.fillStyle = on ? C.green : "#D8D2C8"; ctx.beginPath(); ctx.roundRect(tx, ty, 68, 30, 15); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(tx + (on ? 50 : 18), ty + 15, 12, 0, 7); ctx.fill();
+      const on = !!store.settings[k];
+      toggle(ctx, W - 128, y + 19, on);
       ui.zone(40, y, W - 80, 68, () => { store.settings[k] = !on; if (k === "sound") core.muted = !store.settings.sound; store.write(); sfx.click(); }, { silent: true });
     });
-    hbtn(ctx, "APAGAR PROGRESSO", 40, 790, W - 80, 64, "#FFE4DE", () => { this.confirm = true; sfx.click(); }, { size: 17, ink: C.redD });
+    hbtn(ctx, "APAGAR PROGRESSO", 40, 790, W - 80, 64, C.card2, () => { this.confirm = true; sfx.click(); }, { size: 17, ink: C.redD });
     txt(ctx, "Mittens Chess v1 • engine propria • Firebase elevador13dd", W / 2, H - 24, 12, C.ink3, { align: "center", weight: 700 });
     if (this.confirm) {
       ui.zone(0, 0, W, H, () => {}, { silent: true });

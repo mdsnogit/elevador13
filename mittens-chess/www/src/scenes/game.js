@@ -6,7 +6,7 @@ import { store } from "../store.js";
 import { initialPos, makeMove, legalMoves, san, gameStatus, uciToMove, moveToUci, other, sqName } from "../engine.js";
 import { chooseMove, bestHint, LEVEL_NAMES } from "../ai.js";
 import { makeBoardView } from "../boardview.js";
-import { bgDoodles, hbtn, catMascot, formatClock } from "../ui2.js";
+import { bgDoodles, hbtn, catMascot, formatClock, icon, card } from "../ui2.js";
 import { NET, closeRoom } from "../share.js";
 
 const BX = 48, BY = 166, BS = 624;
@@ -286,15 +286,24 @@ export const gameScene = {
     this.drawArrow(ctx);
     this.drawPlayerCard(ctx, 800, this.mode === "local" ? this.pos.turn : this.playerColor, this.mode === "local" ? (this.pos.turn === "w" ? "Brancas" : "Pretas") : (store.nick || "Voce"));
     this.drawMoves(ctx);
-    hbtn(ctx, "DICA", 40, 1068, 150, 66, C.gold, () => this.hintMove(), { size: 16, ink: C.ink });
-    hbtn(ctx, "EMPATE", 200, 1068, 150, 66, C.bg2, () => this.offerDraw(), { size: 16, ink: C.ink2 });
-    hbtn(ctx, "DESISTIR", 360, 1068, 150, 66, "#FFE4DE", () => this.resign(), { size: 15, ink: C.redD });
-    hbtn(ctx, "VIRAR", 520, 1068, 160, 66, C.bg2, () => { this.board.flipped = !this.board.flipped; sfx.click(); }, { size: 16, ink: C.ink2 });
-    if (this.thinking) txt(ctx, "Mittens pensando...", W / 2, 1168, 15, C.orangeD, { align: "center", weight: 800 });
-    else if (!this.over && this.mode !== "local" && this.pos.turn !== this.playerColor) txt(ctx, "Vez do oponente • toque para armar premove", W / 2, 1168, 14, C.purpleD, { align: "center", weight: 800 });
-    else txt(ctx, this.pos.turn === "w" ? "Vez das brancas" : "Vez das pretas", W / 2, 1168, 14, C.ink2, { align: "center", weight: 700 });
-    catMascot(ctx, W - 90, 1200, 0.34, this.over ? "wow" : "happy");
-    txt(ctx, "♟ " + LEVEL_NAMES[(this.level || 1) - 1] + "  •  premove ativo", 40, 1218, 11, C.ink3, { weight: 700 });
+    const acts = [
+      ["bulb", "Dica", C.gold, () => this.hintMove()],
+      ["handshake", "Empate", C.ink2, () => this.offerDraw()],
+      ["flag", "Desistir", C.redD, () => this.resign()],
+      ["flip", "Virar", C.blueD, () => { this.board.flipped = !this.board.flipped; sfx.click(); }],
+    ];
+    acts.forEach(([ic, label, col, fn], i) => {
+      const x = 20 + i * 172;
+      card(ctx, x, 1064, 164, 64, { fill: C.card });
+      icon(ctx, ic, x + 18, 1084, 24, col, 2.1);
+      txt(ctx, label, x + 50, 1098, 13, C.ink2, { weight: 800 });
+      ui.zone(x, 1064, 164, 64, fn, { silent: true });
+    });
+    if (this.thinking) txt(ctx, "Mittens pensando...", W / 2, 1158, 14, C.orangeD, { align: "center", weight: 800 });
+    else if (!this.over && this.mode !== "local" && this.pos.turn !== this.playerColor) txt(ctx, "Vez do oponente  •  toque para armar premove", W / 2, 1158, 13, C.purpleD, { align: "center", weight: 800 });
+    else txt(ctx, this.pos.turn === "w" ? "Vez das brancas" : "Vez das pretas", W / 2, 1158, 13, C.ink2, { align: "center", weight: 700 });
+    txt(ctx, LEVEL_NAMES[(this.level || 1) - 1] + "  •  " + this.tcText, 20, 1220, 11, C.ink3, { weight: 700 });
+    txt(ctx, this.premove ? "PREMOVE ARMADO" : "Mittens Chess v1", W - 20, 1220, 11, this.premove ? C.purpleD : C.ink3, { align: "right", weight: 700 });
     this.drawOver(ctx);
   },
 };

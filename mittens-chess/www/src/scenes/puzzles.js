@@ -5,7 +5,7 @@ import { store } from "../store.js";
 import { fromFen, makeMove, moveToUci } from "../engine.js";
 import { PUZZLES } from "../puzzles.js";
 import { makeBoardView } from "../boardview.js";
-import { bgDoodles, topBar, hbtn, catMascot } from "../ui2.js";
+import { bgDoodles, topBar, hbtn, catMascot, bottomNav } from "../ui2.js";
 
 export const puzzlesScene = {
   enter() { this.i = 0; this.msg = ""; this.ok = false; this.hint = false; this.load(); },
@@ -49,5 +49,6 @@ export const puzzlesScene = {
     hbtn(ctx, "REINICIAR", 260, 1000, 200, 64, C.bg2, () => { this.load(); sfx.click(); }, { size: 17, ink: C.ink2 });
     hbtn(ctx, "PROXIMO", W - 240, 1000, 180, 64, C.green, () => { this.next(); sfx.click(); }, { size: 17 });
     txt(ctx, "Resolvidos: " + (store.solvedPuzzles || []).length + "/" + PUZZLES.length, W / 2, 1110, 14, C.ink2, { align: "center", weight: 700 });
+    bottomNav(ctx, "puzzles", (id) => { if (id === "learn") go("trainer"); else if (id === "profile") go("profile"); else go(id); });
   },
 };
